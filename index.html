@@ -323,7 +323,7 @@ nav button[data-v=office].on .fab{transform:translateY(-18px) scale(1.05)}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
 </head>
-<body data-build="1796631824">
+<body data-build="1796631825">
 <script>/* safety net: even if the main code fails, the phone picks up a fixed version by itself */
 (function(){var b=document.body.dataset.build;function chk(){fetch('index.html?'+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/data-build="(\d+)"/);if(m&&+m[1]>+b&&!sessionStorage['up'+m[1]]){sessionStorage['up'+m[1]]=1;location.replace(location.pathname+'?'+Date.now())}}).catch(function(){})}chk();setInterval(chk,120000)})();</script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -394,7 +394,7 @@ nav button[data-v=office].on .fab{transform:translateY(-18px) scale(1.05)}
   </section>
 
   <section class="view" id="v-office">
-    <div class="of3" id="of3"><div class="of3x"><button type="button" id="ofin" aria-label="Приблизить">+</button><button type="button" id="ofout" aria-label="Отдалить">−</button><button type="button" id="offs" aria-label="Во весь экран"><svg class="i"><use href="#i-full"/></svg></button></div><div class="of3h" id="of3h">Крутите пальцем · нажмите на стол сотрудника</div></div>
+    <div class="of3" id="of3"><div class="of3x"><button type="button" id="ofin" aria-label="Приблизить">+</button><button type="button" id="ofout" aria-label="Отдалить">−</button><button type="button" id="offs" aria-label="Во весь экран"><svg class="i"><use href="#i-full"/></svg></button></div><div class="of3h" id="of3h">Крутите пальцем · нажмите на сотрудника — увидите его экран</div></div>
     <div class="ofh"><div class="ofring" id="ofr"></div><div class="oftx"><span>Сегодня вышло</span><b id="ofn">—</b><div class="ofc" id="ofc"></div></div></div>
     <div class="card ofa" id="ofa" hidden></div>
     <h3>Наши сотрудники</h3>
@@ -741,7 +741,7 @@ $('#reload').onclick=async()=>{const b=$('#reload');b.disabled=true;b.style.anim
   const ok=await load();b.disabled=false;b.style.animation='';toast(ok?'Данные обновлены':'Не получилось обновить, нет связи')};$('#out').onclick=()=>{keep(null);show()};
 
 const VT={home:['Статистика','now'],queue:['Очередь',''],ai:['AI-агент','ai'],grow:['Рост','grow'],office:['Офис',''],mode:['Управление','mode']};
-const AGI={lectures:'film',zikr:'moon',painter:'brush',qa:'check',captions:'pen',publisher:'share',analyst:'eye',strategist:'chart',doctor:'tool',reporter:'doc'};
+const AGI={director:'team',lectures:'film',zikr:'moon',painter:'brush',qa:'check',captions:'pen',publisher:'share',analyst:'eye',strategist:'chart',doctor:'tool',reporter:'doc'};
 const AGS={ok:['Работает','#12A36F'],work:['Занят делом','#12A36F'],warn:['Нужно внимание','#C77700'],err:['Не может работать','#E5484D'],wait:['Ждёт данных','#93A19B']};
 const ago=s=>{if(!s)return'';const m=Math.round((Date.now()-new Date(s))/60000);return m<1?'только что':m<60?m+' мин назад':m<2880?Math.round(m/60)+' ч назад':Math.round(m/1440)+' дн назад'};
 function ofc(){const o=D&&D.office;if(!o){$('#ofg').innerHTML='<div class="empty">Сотрудники ещё не прислали отчёт. Он приходит каждый час.</div>';of3d(null);return}
@@ -753,7 +753,7 @@ function ofc(){const o=D&&D.office;if(!o){$('#ofg').innerHTML='<div class="empty
   const bad=A.filter(a=>a.state==='err');$('#ofa').hidden=!bad.length;
   $('#ofa').innerHTML='<b>Что мешает работе</b>'+bad.map(a=>'<p>'+esc(a.name)+': '+esc(a.line)+'</p>').join('');
   const ord={err:0,warn:1,work:2,wait:3,ok:4};
-  $('#ofg').innerHTML=A.slice().sort((a,b)=>(ord[a.state]??5)-(ord[b.state]??5)).map(a=>{const[st,c]=AGS[a.state]||AGS.wait;
+  $('#ofg').innerHTML=(o.director?[o.director]:[]).concat(A.slice().sort((a,b)=>(ord[a.state]??5)-(ord[b.state]??5))).map(a=>{const[st,c]=AGS[a.state]||AGS.wait;
     return '<div class="ag '+esc(a.state)+'" style="--c:'+c+'"><div class="agt"><span class="agi"><svg class="i"><use href="#i-'+(AGI[a.id]||'spark')+'"/></svg></span><span class="agn"><b>'+esc(a.name)+'</b><span>'+esc(a.role)+'</span></span></div>'
       +'<div style="display:flex;align-items:center;gap:8px;justify-content:space-between"><span class="ags">'+st+'</span><span class="aga">'+(a.at?esc(ago(a.at)):'')+'</span></div>'
       +(a.line?'<div class="agl">'+esc(a.line)+'</div>':'')+'</div>'}).join('');
