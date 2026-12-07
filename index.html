@@ -285,10 +285,45 @@ nav{width:min(400px,calc(100% - 28px))!important;border-radius:28px!important}
 .qall{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:center;gap:10px;padding:16px;margin-top:14px;background:#fff;border-radius:22px;box-shadow:var(--shadow);font-weight:800;font-size:16px}
 .qall span{flex:1}.qall b{font-size:13px;color:var(--green2);background:var(--soft);padding:4px 10px;border-radius:10px}.qall svg.i{color:#9AA8A2;transition:transform .3s}.qall.open svg.i{transform:rotate(90deg)}
 #queue{margin-top:10px}
+
+/* ===== офис: 10 агентов ===== */
+nav .wrap{grid-template-columns:repeat(5,1fr)!important}nav{overflow:visible}
+nav button[data-v=office]{overflow:visible;background:transparent!important}
+nav .fab{width:56px;height:56px;border-radius:50%;background:var(--grad);color:#fff;display:grid;place-items:center;transform:translateY(-16px);box-shadow:0 12px 24px -8px rgba(18,163,111,.75),0 0 0 6px #fff;transition:transform .3s cubic-bezier(.32,1.25,.5,1)}
+nav .fab svg.i{width:26px!important;height:26px!important;stroke:#fff!important}
+nav button[data-v=office].on .fab{transform:translateY(-18px) scale(1.05)}
+.of3{position:relative;height:min(64vh,560px);margin-top:8px;border-radius:28px;overflow:hidden;background:radial-gradient(90% 70% at 50% 35%,#FFFFFF,#E3F1EA 70%,#D3E9DE);box-shadow:var(--shadow)}
+.of3 canvas{display:block;width:100%!important;height:100%!important;touch-action:none;cursor:grab}
+.of3.fs{position:fixed;inset:0;height:auto;margin:0;border-radius:0;z-index:30}
+.of3x{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:8px;z-index:2}
+.of3x button{all:unset;cursor:pointer;width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.92);box-shadow:0 6px 16px -8px rgba(16,70,50,.4);display:grid;place-items:center;font:800 24px/1 Manrope,sans-serif;color:var(--green2)}
+.of3x button:focus-visible{outline:2px solid var(--green)}
+.of3.fs .of3x{top:calc(12px + env(safe-area-inset-top))}
+.of3h{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(255,255,255,.9);font-size:13px;font-weight:700;color:var(--muted2);padding:8px 14px;border-radius:14px;white-space:nowrap;pointer-events:none;transition:opacity .6s}
+.of3.fs .of3h{bottom:calc(16px + env(safe-area-inset-bottom))}
+.ofh{margin-top:14px!important}
+.ofh{display:flex;align-items:center;gap:20px;padding:22px;margin-top:8px;border-radius:28px;color:#fff;background:radial-gradient(120% 120% at 100% 0%,rgba(47,208,143,.45),transparent 55%),linear-gradient(150deg,#0E3D2C,#0B2E3F);box-shadow:0 20px 40px -18px rgba(11,46,63,.7)}
+.ofring{width:104px;height:104px;flex:none;position:relative}.ofring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ofring i{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:22px;font-weight:800}
+.oftx{flex:1;min-width:0}.oftx span{font-size:14px;opacity:.75;font-weight:600}.oftx>b{display:block;font-size:30px;font-weight:800;letter-spacing:-.02em;margin:2px 0 10px}
+.ofc{display:flex;flex-wrap:wrap;gap:6px}.ofc em{font-style:normal;font-size:12.5px;font-weight:700;padding:5px 10px;border-radius:10px;background:rgba(255,255,255,.14);display:inline-flex;align-items:center;gap:6px}
+.ofc em::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.ofa{margin-top:14px;padding:16px;border-left:4px solid #E5484D}.ofa b{display:block;font-weight:800;margin-bottom:6px}.ofa p{margin:4px 0 0;font-size:15px;color:var(--muted2)}
+.ofg{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:700px){.ofg{grid-template-columns:1fr 1fr}}
+.ag{background:#fff;border-radius:24px;padding:16px;box-shadow:8px 8px 22px -10px rgba(16,70,50,.22),-6px -6px 16px -8px rgba(255,255,255,.9),inset 0 0 0 1px rgba(16,70,50,.04);display:flex;flex-direction:column;gap:10px}
+.agt{display:flex;align-items:center;gap:12px}
+.agi{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;flex:none;background:var(--soft);color:var(--green);position:relative}
+.agi::after{content:"";position:absolute;right:-2px;top:-2px;width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px #fff}
+.ag.work .agi::after{animation:qp 1.6s ease-in-out infinite}
+.agn{flex:1;min-width:0}.agn b{display:block;font-size:16.5px;font-weight:800}.agn span{display:block;font-size:13px;color:var(--muted);line-height:1.3}
+.ags{font-size:12px;font-weight:800;padding:5px 10px;border-radius:10px;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 12%,#fff)}
+.agl{font-size:15px;line-height:1.4;color:var(--text);background:#F6FAF8;border-radius:14px;padding:10px 12px}
+.aga{font-size:12px;color:var(--muted);font-weight:600}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
 </head>
-<body data-build="1795721605">
+<body data-build="1796630883">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/></symbol>
 <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M7 4v16M17 4v16M2 12h20"/></symbol>
@@ -304,6 +339,13 @@ nav{width:min(400px,calc(100% - 28px))!important;border-radius:28px!important}
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
 <symbol id="i-reload" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></symbol>
+<symbol id="i-team" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="3"/><path d="M8 9V6a4 4 0 0 1 8 0v3M3 14h18M10 14v2h4v-2"/></symbol>
+<symbol id="i-brush" viewBox="0 0 24 24"><path d="M14 4l6 6-8.5 8.5a3 3 0 0 1-4.2 0l-1.8-1.8a3 3 0 0 1 0-4.2z"/><path d="M3 21c2 0 4-1 4-3"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></symbol>
+<symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-8 8-3-3 8-8zM3 21l6-6"/><circle cx="17" cy="7" r="1"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
 <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
 </defs></svg>
 <header><div class="wrap"><div style="flex:1;min-width:0"><div class="sub" id="greet"></div><h1 id="vt">Статистика <button class="tip" type="button" id="vtip" data-tip="now" aria-label="Подсказка"><i>!</i></button></h1><span id="upd" hidden></span></div><button class="btn small" id="reload" aria-label="Обновить"><svg class="i"><use href="#i-reload"/></svg></button><button class="av" id="me" type="button" aria-label="Управление"><img src="mark.png?8" alt="" width="48" height="48"></button></div></header>
@@ -349,6 +391,14 @@ nav{width:min(400px,calc(100% - 28px))!important;border-radius:28px!important}
     </div>
   </section>
 
+  <section class="view" id="v-office">
+    <div class="of3" id="of3"><div class="of3x"><button type="button" id="ofin" aria-label="Приблизить">+</button><button type="button" id="ofout" aria-label="Отдалить">−</button><button type="button" id="offs" aria-label="Во весь экран"><svg class="i"><use href="#i-full"/></svg></button></div><div class="of3h" id="of3h">Крутите пальцем · нажмите на стол сотрудника</div></div>
+    <div class="ofh"><div class="ofring" id="ofr"></div><div class="oftx"><span>Сегодня вышло</span><b id="ofn">—</b><div class="ofc" id="ofc"></div></div></div>
+    <div class="card ofa" id="ofa" hidden></div>
+    <h3>Наши сотрудники</h3>
+    <div class="ofg" id="ofg"><div class="empty">Собираю данные…</div></div>
+    <p class="qhelp" id="ofu"></p>
+  </section>
   <section class="view" id="v-grow">
     <h2>Рост <button class="tip" type="button" data-tip="grow" aria-label="Подсказка"><i>!</i></button></h2>
     <div class="kb" id="gk"></div>
@@ -387,6 +437,7 @@ nav{width:min(400px,calc(100% - 28px))!important;border-radius:28px!important}
 <nav hidden><div class="wrap">
   <button class="on" data-v="home" aria-label="Сейчас"><svg class="i"><use href="#i-home"/></svg><span class="sr">Сейчас</span></button>
   <button data-v="queue" aria-label="Очередь"><svg class="i"><use href="#i-play"/></svg><span class="sr">Очередь</span></button>
+  <button data-v="office" aria-label="Офис"><span class="fab"><svg class="i"><use href="#i-team"/></svg></span><span class="sr">Офис</span></button>
   <button data-v="grow" aria-label="Рост"><svg class="i"><use href="#i-chart"/></svg><span class="sr">Рост</span></button>
   <button data-v="ai" aria-label="AI-агент"><svg class="i"><use href="#i-spark"/></svg><span class="sr">AI-агент</span></button>
   <button data-v="mode" aria-label="Управление"><svg class="i"><use href="#i-sliders"/></svg><span class="sr">Управление</span></button>
@@ -512,7 +563,7 @@ function draw(){
   follow();
   if(d.pending)$('#upd').textContent='Выполняю ваши команды: '+d.pending}
 function pop(title,html){$('#dt').textContent=title;$('#db').innerHTML=html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
-async function load(){if(!S)return;try{D=await api('state');$('#warn').hidden=true;$('#keyf').hidden=true;draw();return true}catch(e){if(S){$('#keyf').hidden=!['nokey','github'].includes(e.kind);$('#warn').hidden=false;$('#warn').textContent=WHY[e.kind]||'Нет связи с программой. Нажмите ↻.';$('#upd').textContent='нет данных'}}}
+async function load(){if(!S)return;try{D=await api('state');$('#warn').hidden=true;$('#keyf').hidden=true;draw();try{ofc()}catch(x){console.error(x)}return true}catch(e){if(S){$('#keyf').hidden=!['nokey','github'].includes(e.kind);$('#warn').hidden=false;$('#warn').textContent=WHY[e.kind]||'Нет связи с программой. Нажмите ↻.';$('#upd').textContent='нет данных'}}}
 async function send(cmd,arg,msg){try{await api(cmd,arg,cmd==='set'?{fn:'eslarma-dev'}:undefined);toast(msg);setTimeout(load,90000);return true}catch(e){fail(e);return false}}
 const dlg=$('#dlg');let blob;
 const shut=()=>{dlg.close();$('#db').innerHTML='';if(blob)URL.revokeObjectURL(blob);blob=null};
@@ -687,7 +738,31 @@ $('#reload').onclick=async()=>{const b=$('#reload');b.disabled=true;b.style.anim
   try{const h=await(await fetch('index.html?'+Date.now(),{cache:'no-store'})).text();const v=s=>(s.match(/data-build="([^"]+)"/)||[])[1];if(v(h)&&v(h)!==document.body.dataset.build){const g=await navigator.serviceWorker?.getRegistration();await g?.update();location.replace(location.pathname+'?'+Date.now());return}}catch{}
   const ok=await load();b.disabled=false;b.style.animation='';toast(ok?'Данные обновлены':'Не получилось обновить, нет связи')};$('#out').onclick=()=>{keep(null);show()};
 
-const VT={home:['Статистика','now'],queue:['Очередь',''],ai:['AI-агент','ai'],grow:['Рост','grow'],mode:['Управление','mode']};
+const VT={home:['Статистика','now'],queue:['Очередь',''],ai:['AI-агент','ai'],grow:['Рост','grow'],office:['Офис',''],mode:['Управление','mode']};
+const AGI={lectures:'film',zikr:'moon',painter:'brush',qa:'check',captions:'pen',publisher:'share',analyst:'eye',strategist:'chart',doctor:'tool',reporter:'doc'};
+const AGS={ok:['Работает','#12A36F'],work:['Занят делом','#12A36F'],warn:['Нужно внимание','#C77700'],err:['Не может работать','#E5484D'],wait:['Ждёт данных','#93A19B']};
+const ago=s=>{if(!s)return'';const m=Math.round((Date.now()-new Date(s))/60000);return m<1?'только что':m<60?m+' мин назад':m<2880?Math.round(m/60)+' ч назад':Math.round(m/1440)+' дн назад'};
+function ofc(){const o=D&&D.office;if(!o){$('#ofg').innerHTML='<div class="empty">Сотрудники ещё не прислали отчёт. Он приходит каждый час.</div>';return}
+  const A=o.agents||[],t=o.today||{},n=t.published||0,pl=t.plan||6,f=Math.min(1,n/pl),C=2*Math.PI*44;
+  $('#ofr').innerHTML='<svg viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="44" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="10"/><circle cx="52" cy="52" r="44" fill="none" stroke="#2FD08F" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+(C*f).toFixed(1)+' '+C.toFixed(1)+'"/></svg><i>'+Math.round(f*100)+'%</i>';
+  $('#ofn').textContent=n+' из '+pl+' роликов';
+  const cnt=k=>A.filter(a=>k.includes(a.state)).length,ok=cnt(['ok','work']),wr=cnt(['warn','wait']),er=cnt(['err']);
+  $('#ofc').innerHTML='<em style="--c:#2FD08F">'+ok+' работают</em>'+(wr?'<em style="--c:#F5B544">'+wr+' ждут</em>':'')+(er?'<em style="--c:#FF6B6E">'+er+' с ошибкой</em>':'');
+  const bad=A.filter(a=>a.state==='err');$('#ofa').hidden=!bad.length;
+  $('#ofa').innerHTML='<b>Что мешает работе</b>'+bad.map(a=>'<p>'+esc(a.name)+': '+esc(a.line)+'</p>').join('');
+  const ord={err:0,warn:1,work:2,wait:3,ok:4};
+  $('#ofg').innerHTML=A.slice().sort((a,b)=>(ord[a.state]??5)-(ord[b.state]??5)).map(a=>{const[st,c]=AGS[a.state]||AGS.wait;
+    return '<div class="ag '+esc(a.state)+'" style="--c:'+c+'"><div class="agt"><span class="agi"><svg class="i"><use href="#i-'+(AGI[a.id]||'spark')+'"/></svg></span><span class="agn"><b>'+esc(a.name)+'</b><span>'+esc(a.role)+'</span></span></div>'
+      +'<div style="display:flex;align-items:center;gap:8px;justify-content:space-between"><span class="ags">'+st+'</span><span class="aga">'+(a.at?esc(ago(a.at)):'')+'</span></div>'
+      +(a.line?'<div class="agl">'+esc(a.line)+'</div>':'')+'</div>'}).join('');
+  $('#ofu').textContent='Отчёт сотрудников: '+ago(o.updated)+'. Обновляется каждый час сам.';of3d(o)}
+let O3=null,O3p=null;
+const agInfo=a=>{const[st,c]=AGS[a.state]||AGS.wait;return '<div class="ag" style="--c:'+c+';box-shadow:none;padding:0"><div class="agt"><span class="agi"><svg class="i"><use href="#i-'+(AGI[a.id]||'spark')+'"/></svg></span><span class="agn"><b>'+esc(a.name)+'</b><span>'+esc(a.role)+'</span></span></div><div style="display:flex;justify-content:space-between;align-items:center"><span class="ags">'+st+'</span><span class="aga">'+(a.at?esc(ago(a.at)):'')+'</span></div>'+(a.line?'<div class="agl">'+esc(a.line)+'</div>':'')+'</div>'};
+function of3d(o){if(!$('#v-office').classList.contains('on'))return;if(O3){O3.update(o);return}if(O3p)return;
+  O3p=import('./office3d.js?b='+document.body.dataset.build).then(m=>{O3=m.mount($('#of3'),a=>pop(a.name,agInfo(a)));O3.update(D&&D.office);
+    $('#ofin').onclick=()=>O3.zoom(.8);$('#ofout').onclick=()=>O3.zoom(1.25);
+    $('#offs').onclick=()=>{$('#of3').classList.toggle('fs');setTimeout(O3.resize,30)};
+    setTimeout(()=>$('#of3h').style.opacity=0,6000)}).catch(e=>{O3p=null;console.error(e);$('#of3h').textContent='3D не загрузился, проверьте интернет'})}
 function go(v){$('nav [data-v='+v+']').click()}
 function title(v){const[t,tip]=VT[v]||VT.home;$('#vt').firstChild.textContent=t+' ';$('#vtip').hidden=!tip;if(tip)$('#vtip').dataset.tip=tip}
 function greet(){const hr=new Date().getHours();$('#greet').textContent=hr<5?'Доброй ночи':hr<12?'Доброе утро':hr<18?'Добрый день':'Добрый вечер'}
@@ -695,6 +770,7 @@ greet();setInterval(greet,600000);
 async function fresh(){try{const t=await(await fetch('index.html?'+Date.now(),{cache:'no-store'})).text(),v=(t.match(/data-build="([^"]+)"/)||[])[1];if(v&&v!==document.body.dataset.build){const g=await navigator.serviceWorker?.getRegistration();await g?.update();location.replace(location.pathname+'?'+Date.now())}}catch{}}
 fresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()});setInterval(fresh,300000);
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>title(b.dataset.v)));
+document.querySelector('nav [data-v=office]').addEventListener('click',()=>setTimeout(()=>{try{ofc()}catch(x){console.error(x)}},30));
 $('#me').onclick=()=>go('mode');$('#qall').onclick=()=>{const q=$('#queue'),o=q.hidden;q.hidden=!o;$('#qall').setAttribute('aria-expanded',o);$('#qall').classList.toggle('open',o)};$('#tipc').onclick=()=>go('ai');
 $('#wkt').querySelectorAll('button').forEach(b=>b.onclick=()=>{RNG=+b.dataset.r;$('#wkt').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));week()});
 show();load();setInterval(()=>{if(!document.hidden)load()},60000);
