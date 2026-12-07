@@ -21,7 +21,7 @@ const ORDER = ['lectures', 'zikr', 'painter', 'qa', 'captions', 'publisher', 'an
 const CAST = { // everyone in business clothes (owner 2026-12-07)
   lectures: ['Business_Male_01', 'm'], zikr: ['Business_Female_02', 'f'], painter: ['Business_Male_05', 'm'], qa: ['Business_Female_01', 'f'],
   captions: ['Business_Female_03', 'f'], publisher: ['Business_Male_02', 'm'], analyst: ['Business_Male_03', 'm'], strategist: ['Business_Male_04', 'm'],
-  doctor: ['Business_Male_06', 'm'], reporter: ['Business_Female_04', 'f'], director: ['Male_Adult_03', 'm'],
+  doctor: ['Business_Male_06', 'm'], reporter: ['Business_Female_04', 'f'], director: ['Male_Adult_03', 'm'], assistant: ['Business_Male_07', 'm'],
 };
 const CLIPS = { sit: 'sit_table_idle_neutral_01', think: 'sit_table_gestic_thoughtful', look: 'sit_table_idle_look_around', relax: 'sit_chair_idle_relaxed_01', walk: 'walk_neutral_01', idle: 'idle_neutral_01', drink: 'drink_drinking' };
 
@@ -222,7 +222,7 @@ function boardOrders(g, w, h, d) { // the director's wall: his orders and what b
 }
 // what each worker's own computer shows while he works: the program of his job, with his real current task typed in
 const APP = { lectures: 'Монтаж · лекция', zikr: 'Монтаж · зикр', painter: 'Картины к ролику', qa: 'Проверка ролика', captions: 'Подпись к ролику', publisher: 'Instagram · публикации',
-  analyst: 'Аналитика', strategist: 'План роста', doctor: 'Терминал · проверка систем', reporter: 'Отчёт владельцу' };
+  analyst: 'Аналитика', strategist: 'План роста', doctor: 'Терминал · проверка систем', reporter: 'Отчёт владельцу', assistant: 'Исправления программы' };
 const hash = (s) => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); };
 function typed(s, t, speed = 14) { s = String(s || ''); const n = Math.floor(t * speed) % (s.length + 40); return s.slice(0, Math.min(s.length, n)); }
 function jobView(g, x, y, w, h, a, t) {
@@ -273,9 +273,9 @@ function jobView(g, x, y, w, h, a, t) {
         g.fillStyle = '#C9D3CF'; g.fillRect(cx + 24, y + 56 + j * 50, cw * 0.55, 8); g.fillRect(cx + 24, y + 70 + j * 50, cw * 0.35, 6); } });
     g.fillStyle = '#33433D'; g.font = `600 19px ${FONT}`; g.fillText(cut(g, a.line, w), x, y + h - 10); return;
   }
-  if (id === 'doctor') { // terminal: checks run line by line
+  if (id === 'doctor' || id === 'assistant') { // terminal: checks (or the assistant's fix) run line by line
     g.fillStyle = '#0B1110'; rr(g, x, y, w, h, 8); g.fill(); g.font = `600 19px ui-monospace, Menlo, monospace`;
-    const L = ['проверка ключей', 'проверка очереди роликов', 'проверка публикаций', 'проверка расписания', 'проверка агентов'].concat((a.log || []).map((e) => e.text)), n = Math.floor(t / 0.8);
+    const L = (id === 'assistant' ? ['читаю журнал запусков', 'ищу причину', 'правлю код', 'проверяю', 'выкладываю исправление', 'тороплю сотрудников'] : ['проверка ключей', 'проверка очереди роликов', 'проверка публикаций', 'проверка расписания', 'проверка агентов']).concat((a.log || []).map((e) => e.text)), n = Math.floor(t / 0.8);
     for (let i = 0; i < 8; i++) { const s = L[(n + i) % L.length], bad = /ошибк|не может/i.test(s); g.fillStyle = bad ? '#FF8A8C' : '#4BE3A0'; g.fillText(cut(g, (bad ? '✗ ' : '✓ ') + s, w - 30), x + 14, y + 28 + i * 26); }
     g.fillStyle = '#4BE3A0'; if (t % 1 < 0.5) g.fillRect(x + 14, y + 28 + 8 * 26 - 16, 11, 20); return;
   }
@@ -291,6 +291,16 @@ function jobView(g, x, y, w, h, a, t) {
   g.fillStyle = '#13211B'; g.font = `800 22px ${FONT}`; g.fillText(id === 'captions' ? 'Подпись' : 'Документ', x, y + 22);
   g.font = `600 21px ${FONT}`; const txt = typed(a.line + ' ' + ((a.log || [])[0] || {}).text, t, 16) + (t % 1 < 0.5 ? '|' : ' ');
   wrap(g, txt, w, 7).forEach((l, i) => g.fillText(l, x, y + 58 + i * 28));
+}
+function boardHelp(g, w, h, a) { // the assistant's wall: what he found and fixed
+  a = a || {}; g.fillStyle = '#0F1B2A'; g.fillRect(0, 0, w, h); g.fillStyle = '#7C9CFF'; g.fillRect(0, 0, w, 12);
+  g.fillStyle = '#FFFFFF'; g.font = `800 60px ${FONT}`; g.fillText('Помощник: что исправил', 60, 104);
+  g.fillStyle = 'rgba(255,255,255,.72)'; g.font = `600 32px ${FONT}`; g.fillText(cut(g, a.line || 'Слушаю вас.', w - 120), 60, 156);
+  const L = (a.log || []).slice(0, 5);
+  if (!L.length) { g.fillStyle = 'rgba(255,255,255,.8)'; g.font = `600 36px ${FONT}`; wrap(g, 'Пока исправлений нет. Скажите ему, что не так, — он сам найдёт причину и починит.', w - 120, 3).forEach((l, k) => g.fillText(l, 60, 250 + k * 50)); return; }
+  L.forEach((e, i) => { const y = 196 + i * 108; rr(g, 60, y, w - 120, 92, 22); g.fillStyle = 'rgba(255,255,255,.07)'; g.fill();
+    g.fillStyle = 'rgba(255,255,255,.6)'; g.font = `700 28px ${FONT}`; g.fillText(hhmm(e.at), 90, y + 56);
+    g.fillStyle = '#FFFFFF'; g.font = `600 32px ${FONT}`; g.fillText(cut(g, e.text, w - 360), 250, y + 57); });
 }
 function screenNow(g, w, h, a, t = 0) { // left monitor: who he is, and his program with the work going on
   const c = COL[a.state] || COL.wait;
@@ -392,7 +402,7 @@ export function mount(el, opts) {
   chairSrc = (n) => models[n] ||= get('furn/' + n + '.glb').then((g) => { shadowsDirty = true; return bake(prep(g.scene)); });
 
   const W = 14, D = 11, H = 4.2; // compact office (owner: too much empty space)
-  const cam = new THREE.PerspectiveCamera(35, 1, 0.05, 200); const HOME = new THREE.Vector3(11, 11.5, 13.5), HOMET = new THREE.Vector3(0, 0.9, 0);
+  const cam = new THREE.PerspectiveCamera(35, 1, 0.05, 200); const HOME = new THREE.Vector3(14.2, 12.6, 15.2), HOMET = new THREE.Vector3(2.3, 0.9, 0);
   cam.position.copy(HOME);
   const ctl = new OrbitControls(cam, renderer.domElement);
   Object.assign(ctl, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 5, maxDistance: 40, maxPolarAngle: 1.45, minPolarAngle: 0.2, autoRotate: true, autoRotateSpeed: 0.5, rotateSpeed: 0.7, zoomSpeed: 0.9 });
@@ -404,11 +414,15 @@ export function mount(el, opts) {
   scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d2c8, 1.35));
   const fill = new THREE.DirectionalLight(0xfff4e8, 0.9); fill.position.set(-8, 7, 12); scene.add(fill); // soft light on faces
   const sun = new THREE.DirectionalLight(0xffffff, 2.0); sun.position.set(7, 15, 9); sun.castShadow = true;
-  sun.shadow.mapSize.set(PHONE ? 1024 : 2048, PHONE ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 45 });
+  sun.shadow.mapSize.set(PHONE ? 1024 : 2048, PHONE ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 14, bottom: -14, near: 1, far: 50 });
   sun.shadow.radius = 5; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun);
 
   rb(W + 0.7, 0.5, D + 0.7, MAT.base, 0, -0.25, 0, scene, 0.08);
   const floor = mesh(new THREE.PlaneGeometry(W, D), M(0xffffff, { map: woodTex(), roughness: 0.55 }), 0, 0.005, 0, scene, false); floor.rotation.x = -Math.PI / 2;
+  // two rooms built on at the right: the director (back) and his assistant (front), each with a door to the hall
+  const EXT = 4.6, RX = W / 2 + EXT, RC = W / 2 + EXT / 2;
+  rb(EXT + 0.35, 0.5, D + 0.7, MAT.base, RC + 0.175, -0.25, 0, scene, 0.08);
+  for (const [z, c] of [[-D / 4, 0x8E6A4E], [D / 4, 0xD9D3CB]]) { const f = mesh(new THREE.PlaneGeometry(EXT, D / 2), M(c, { map: z < 0 ? woodTex() : null, roughness: z < 0 ? 0.5 : 0.95 }), RC, 0.006, z, scene, false); f.rotation.x = -Math.PI / 2; }
 
   // walls: a wall with everything on it hides when seen from outside, so the room turns 360°
   const walls = [];
@@ -423,8 +437,30 @@ export function mount(el, opts) {
     }
     walls.push(g); return g;
   };
+  const inners = []; // walls between rooms: low when they would hide the room behind them
+  const innerWall = (x, z, ry, w, doors = []) => { // doors: [local x, sign text]
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; g.userData.solo = true; scene.add(g);
+    const DW = 1.0, DH = 2.2, cuts = doors.map(([dx]) => dx).sort((a, b) => a - b); let x0 = -w / 2;
+    for (const dx of cuts.concat(w / 2 + DW / 2)) { const x1 = dx - DW / 2; if (x1 > x0 + 0.01) rb(x1 - x0, H, 0.16, MAT.wall, (x0 + x1) / 2, H / 2, -0.08, g, 0.02); x0 = dx + DW / 2; }
+    g.userData.signs = [];
+    for (const [dx, text] of doors) {
+      rb(DW, H - DH, 0.16, MAT.wall, dx, DH + (H - DH) / 2, -0.08, g, 0.02);                       // above the door
+      for (const sx of [-1, 1]) rb(0.05, DH, 0.2, MAT.frame, dx + sx * (DW / 2 + 0.01), DH / 2, -0.08, g, 0.01);
+      rb(DW + 0.12, 0.05, 0.2, MAT.frame, dx, DH + 0.02, -0.08, g, 0.01);
+      const leaf = new THREE.Group(); leaf.position.set(dx - DW / 2 + 0.03, 0, -0.16); leaf.rotation.y = 1.25; g.add(leaf); // open into the room
+      rb(DW - 0.06, DH - 0.03, 0.045, M(0xB08A64, { roughness: 0.5 }), (DW - 0.06) / 2, (DH - 0.03) / 2, 0, leaf, 0.006);
+      rb(0.03, 0.2, 0.06, MAT.chrome, DW - 0.16, 1.02, 0, leaf, 0.01);
+      const t = canvasTex(600, 140, (c, cw) => { rr(c, 0, 10, cw, 120, 30); c.fillStyle = '#10202A'; c.fill(); c.fillStyle = '#F2B33D'; c.font = `800 60px ${FONT}`; c.textAlign = 'center'; c.fillText(text, cw / 2, 92); }); t.redraw();
+      g.userData.signs.push(mesh(new THREE.PlaneGeometry(1.1, 0.26), new THREE.MeshBasicMaterial({ map: t.tex, transparent: true, toneMapped: false }), dx, DH + 0.3, 0.012, g, false));
+    }
+    rb(w, 0.14, 0.04, M(0xFFFFFF), 0, 0.07, 0.02, g, 0.01);
+    inners.push(g); return g;
+  };
   // local x of a wall: back = world x, left = -world z, right = world z, front = -world x
-  const back = wall(0, -D / 2, 0, W), left = wall(-W / 2, 0, Math.PI / 2, D), right = wall(W / 2, 0, -Math.PI / 2, D), front = wall(0, D / 2, Math.PI, W);
+  const back = wall(0, -D / 2, 0, W), left = wall(-W / 2, 0, Math.PI / 2, D), front = wall(0, D / 2, Math.PI, W);
+  const right = innerWall(W / 2, 0, -Math.PI / 2, D, [[-2.4, 'ДИРЕКТОР'], [1.3, 'ПОМОЩНИК']]);
+  const right2 = wall(RX, 0, -Math.PI / 2, D), back2 = wall(RC, -D / 2, 0, EXT), front2 = wall(RC, D / 2, Math.PI, EXT);
+  const split = innerWall(RC, 0, Math.PI, EXT); // between the two rooms, its face looks into the director's room
 
   const tvs = []; // wall screens: a tap flies the camera in front of one
   const tv = (p, w, h, x, y, tex, b, pages = 1) => {
@@ -440,7 +476,8 @@ export function mount(el, opts) {
   tv(back, 2.3, 1.21, 5.45, 1.75, bTeam.tex, bTeam);
   tv(left, 3.2, 2.02, -0.6, 2.4, bToday.tex, bToday);       // over the meeting table (world z 0.6)
   tv(front, 3.0, 2.18, -2.2, 2.4, bNotes.tex, bNotes);      // world x = 2.2
-  tv(left, 2.1, 1.75, 3.65, 2.35, bOrd.tex, bOrd);          // inside the director's cabinet
+  tv(split, 2.4, 2.0, 0, 2.35, bOrd.tex, bOrd);             // the director looks at it from his desk
+  const bHelp = canvasTex(1360, 760, boardHelp); tv(front2, 3.0, 1.68, 0, 2.35, bHelp.tex, bHelp); // the assistant's wall: what he fixed
   const art = (p, x, y, w, h, colors) => {
     const c = canvasTex(400, 600, (g) => { g.fillStyle = '#F6F1EA'; g.fillRect(0, 0, 400, 600);
       colors.forEach((cl, i) => { g.fillStyle = cl; g.beginPath(); g.ellipse(120 + i * 70, 180 + (i % 2) * 200, 150 - i * 20, 210 - i * 30, i * 0.6, 0, 7); g.fill(); }); });
@@ -450,27 +487,13 @@ export function mount(el, opts) {
   // windows with daylight on the right wall
   const sky = canvasTex(256, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9CC9F0'); gr.addColorStop(0.55, '#DCEEFF'); gr.addColorStop(0.56, '#B9C7C4'); gr.addColorStop(1, '#8FA29C'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(120,140,150,.55)'; for (let i = 0; i < 7; i++) g.fillRect(i * 38, h * 0.38 + (i % 3) * 22, 30, h * 0.2); }); sky.redraw();
-  for (const x of [-3.9, -1.3, 1.3]) { rb(1.9, 2.5, 0.06, MAT.frame, x, 2.05, 0.03, right, 0.01);
-    mesh(new THREE.PlaneGeometry(1.8, 2.4), new THREE.MeshBasicMaterial({ map: sky.tex, toneMapped: false }), x, 2.05, 0.065, right, false);
-    rb(0.04, 2.4, 0.03, MAT.frame, x, 2.05, 0.08, right, 0.005); rb(1.8, 0.04, 0.03, MAT.frame, x, 1.6, 0.08, right, 0.005); }
+  for (const x of [-3.4, 3.6]) { rb(1.9, 2.5, 0.06, MAT.frame, x, 2.05, 0.03, right2, 0.01);
+    mesh(new THREE.PlaneGeometry(1.8, 2.4), new THREE.MeshBasicMaterial({ map: sky.tex, toneMapped: false }), x, 2.05, 0.065, right2, false);
+    rb(0.04, 2.4, 0.03, MAT.frame, x, 2.05, 0.08, right2, 0.005); rb(1.8, 0.04, 0.03, MAT.frame, x, 1.6, 0.08, right2, 0.005); }
 
-  // the director's glass cabinet: back-left corner x -7..-3.2, z -5.5..-1.8
+  // the old corner of the director (x -7..-3.2, z -5.5..-1.8): now open, he has his own room
   const CX = -3.2, CZ = -1.8;
-  const glassWall = (x1, z1, x2, z2, gap) => { // glass from (x1,z1) to (x2,z2); gap = door width at the end
-    const len = Math.hypot(x2 - x1, z2 - z1) - (gap || 0), ang = Math.atan2(z2 - z1, x2 - x1);
-    const g = new THREE.Group(); g.position.set(x1, 0, z1); g.rotation.y = -ang; scene.add(g);
-    mesh(new THREE.PlaneGeometry(len, H - 0.1), MAT.glass, len / 2, H / 2, 0, g, false);
-    mesh(new THREE.PlaneGeometry(len, 0.3), MAT.frost, len / 2, 1.2, 0.002, g, false);
-    rb(len, 0.06, 0.08, MAT.frame, len / 2, 0.03, 0, g, 0.01); rb(len, 0.06, 0.08, MAT.frame, len / 2, H - 0.03, 0, g, 0.01);
-    for (let k = 0; k <= Math.round(len / 1.5); k++) rb(0.05, H, 0.07, MAT.frame, Math.min(len, k * 1.5), H / 2, 0, g, 0.01);
-  };
-  glassWall(CX, -D / 2, CX, CZ);
-  glassWall(-W / 2, CZ, CX, CZ, 1.1);
-  rb(CX + W / 2 - 0.3, 0.012, CZ + D / 2 - 0.3, MAT.rug, (CX - W / 2) / 2, 0.012, (CZ - D / 2) / 2, scene, 0.005).castShadow = false;
-  const doorSign = canvasTex(600, 140, (g, w, h) => { rr(g, 0, 10, w, 120, 30); g.fillStyle = '#10202A'; g.fill(); g.fillStyle = '#F2B33D'; g.font = `800 64px ${FONT}`; g.textAlign = 'center'; g.fillText('ДИРЕКТОР', w / 2, 94); });
-  doorSign.redraw();
-  const sign = mesh(new THREE.PlaneGeometry(1.2, 0.28), new THREE.MeshBasicMaterial({ map: doorSign.tex, transparent: true, toneMapped: false, side: THREE.DoubleSide }), -5.4, 2.3, CZ + 0.01, scene, false);
-  sign.material.side = THREE.DoubleSide;
+  rb(3.2, 0.012, 2.6, MAT.rug, RC, 0.012, -3.2, scene, 0.005).castShadow = false; // the director's rug
 
 
   // ---------- 10 worker desks: 5 pods of 2, back to back ----------
@@ -501,7 +524,7 @@ export function mount(el, opts) {
   for (const [px, pz] of PODS) rb(1.6, 0.34, 0.025, M(0xF3F5F4, { roughness: 0.85 }), px, 0.95, pz, scene, 0.01);
 
   // the director's desk (real model loaded below) with his own monitors and a tall chair
-  const dg = new THREE.Group(); dg.position.set(-5.1, 0, -4.15); dg.rotation.y = Math.PI; scene.add(dg); // his +z looks at the back wall: he sits at local +z, faces the office
+  const dg = new THREE.Group(); dg.position.set(RC, 0, -3.55); dg.rotation.y = Math.PI; scene.add(dg); // his +z looks at the back wall: he sits at local +z, faces the office
   const dir = { id: 'director', g: dg, now: canvasTex(800, 473, screenNow), log: canvasTex(800, 473, screenLog) };
   dir.screens = [monitor(dg, -0.37, -0.12, 0.12, dir.now.tex, 'studio'), monitor(dg, 0.37, -0.12, -0.12, dir.log.tex, 'studio')];
   keyboard(dg, -0.06, 0.42); mouse(dg, 0.26, 0.42);
@@ -515,7 +538,16 @@ export function mount(el, opts) {
     mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 16), MAT.chrome, 0, 0.37, 0, t);
     mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.03, 32), MAT.chrome, 0, 0.015, 0, t);
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, c = chair(scene, 0); c.position.set(-5.0 + Math.sin(a) * 0.95, 0, 0.6 + Math.cos(a) * 0.95); c.rotation.y = a; } }
-  for (const x of [-5.6, -4.6]) { const c = chair(scene, 0); c.position.set(x, 0, -2.75); } // visitors in front of the director
+  for (const x of [RC - 0.5, RC + 0.5]) { const c = chair(scene, 0); c.position.set(x, 0, -2.2); } // visitors in front of the director
+
+  // the assistant: fixes the program himself and hurries the others; his own room next to the director
+  const ag = new THREE.Group(); ag.position.set(RC, 0, 2.95); ag.rotation.y = Math.PI; scene.add(ag); desk(ag);
+  const asst = { id: 'assistant', g: ag, chair: chair(ag, 0.7), now: canvasTex(800, 473, screenNow), log: canvasTex(800, 473, screenLog) };
+  asst.screens = [monitor(ag, -0.355, -0.18, 0.1, asst.now.tex, 'imac', 0xD3C7E2), monitor(ag, 0.355, -0.18, -0.1, asst.log.tex, 'studio')];
+  keyboard(ag, -0.06, 0.2); mouse(ag, 0.26, 0.2); mesh(G.mug ||= new THREE.CylinderGeometry(0.04, 0.035, 0.1, 14), M(0xFFFFFF), -0.66, 0.83, 0.15, ag);
+  seatUI(asst, ag, 0, 1.95, 0.7); addHit(asst, ag, 1.8, 2.6, 2.0, 0, 1.3, 0.4);
+  asst.deskSpot = { parent: ag, pos: new THREE.Vector3(0, 0, 0.6), rot: Math.PI };
+  seats.push(asst);
 
   // ---------- real models: furniture, then people ----------
   const place = (name, x, z, ry = 0, parent = scene, y = 0, s = 1) => get('furn/' + name + '.glb').then((g) => {
@@ -528,10 +560,12 @@ export function mount(el, opts) {
     mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.32, 40), M(0x2B2C2E, { roughness: 0.4 }), 0, 0.17, 0, t);
     mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.16, 16), M(0x6E7E74, { roughness: 0.3 }), 0.1, 0.46, -0.05, t);
     mesh(new THREE.TorusGeometry(0.06, 0.018, 10, 24, Math.PI), M(0xC9A24A, { metalness: 0.8, roughness: 0.3 }), -0.1, 0.38, 0.05, t); }
-  bake(scene); walls.forEach(bake); // all the code-made furniture is ready: glue it
+  bake(scene); walls.forEach(bake); inners.forEach(bake); // all the code-made furniture is ready: glue it
   const furn = [
     place('metal_office_desk', 0, 0, 0, dg), // his desk is 2 x 0.95, the monitors stand on it
     place('drawer_cabinet', -6.3, -5.22, 0), place('wooden_display_shelves_01', -6.75, -2.9, 0),
+    place('drawer_cabinet', RX - 0.3, -4.9, -Math.PI / 2), place('wooden_display_shelves_01', RX - 0.25, -1.0, 0), place('plant_mid', RX - 0.45, -0.5, 0.3),
+    place('plant_leafy', RX - 0.45, 0.55, 1.7), place('plant_tall', W / 2 + 0.55, D / 2 - 0.55, 2.6),
     // tea / interview table at the left wall: tea set on top, 4 office chairs
     place('tea_set_01', -5.0, 0.6, 0.4, scene, 0.755),
     // coffee station at the left wall: espresso machine with 2 groups, grinder, cups (made in Blender)
@@ -585,7 +619,7 @@ export function mount(el, opts) {
   const COFFEE = { pos: new THREE.Vector3(-5.92, 0, 3.35), ry: -Math.PI / 2 };
   function wanted(s) { // the desk, or a relax place when he only waits
     const a = s.a || {};
-    if (s.id === 'director' || a.state !== 'wait') { relaxSpots.forEach((r) => { if (r.who === s.id) r.who = null; }); return 'desk'; }
+    if (s.id === 'director' || s.id === 'assistant' || a.state !== 'wait') { relaxSpots.forEach((r) => { if (r.who === s.id) r.who = null; }); return 'desk'; }
     const r = relaxSpots.find((x) => x.who === s.id) || ['massage', 'sofa', 'arm'].map((k) => relaxSpots.find((x) => !x.who && x.kind === k)).find(Boolean); if (!r) return 'desk'; r.who = s.id; return r;
   }
   function poseOf(s, spot) { // where he is and which way he leaves
@@ -641,7 +675,7 @@ export function mount(el, opts) {
   function coffeeBreak(now) {
     if (now < nextCoffee) return; nextCoffee = now + 45000 + Math.random() * 45000;
     if (seats.some((x) => x.person && (x.person.walk || x.person.at === COFFEE))) return;
-    const c = seats.filter((x) => x.id !== 'director' && x.person && x.person.at === 'desk' && !(focus && focus.s === x));
+    const c = seats.filter((x) => x.id !== 'director' && x.id !== 'assistant' && x.person && x.person.at === 'desk' && !(focus && focus.s === x));
     const s = c[Math.floor(Math.random() * c.length)]; if (s) walkTo(s.person, s, COFFEE);
   }
   let shadowsDirty = true, walkShadow = false, lastShadow = 0;
@@ -651,12 +685,13 @@ export function mount(el, opts) {
 
   // ---------- live data ----------
   let lastO = null, lastD = null;
+  const ASSIST0 = { id: 'assistant', name: 'Помощник', state: 'wait', today: 0, line: 'Слушаю вас: скажите, что исправить или почему не вышел ролик.', log: [] };
   function update(o, Dt) {
     lastO = o || lastO; lastD = Dt || lastD; const A = (lastO && lastO.agents) || [];
     const by = Object.fromEntries(A.map((a) => [a.id, a]));
     const dd = lastO && lastO.director;
     seats.forEach((s, i) => {
-      const a = s.id === 'director' ? dd : by[s.id] || A[i]; if (!a) return;
+      const a = s.id === 'director' ? dd : s.id === 'assistant' ? by.assistant || (lastO && lastO.assistant) || ASSIST0 : by[s.id] || A[i]; if (!a) return;
       s.a = a; const c = new THREE.Color(COL[a.state] || COL.wait);
       s.lamp.material.color = c; s.halo.material.color = c;
       s.now.redraw(a, performance.now() / 1000); s.log.redraw(a); s.tag.redraw(a); seatPerson(s);
@@ -667,10 +702,10 @@ export function mount(el, opts) {
     ordData = dd ? { ...dd, orders: named } : null; boards.forEach((b) => drawBoard(b));
   }
   let ordData = null, bPage = 0;
-  const boards = [bNow, bToday, bViews, bTeam, bNotes, bOrd];
+  const boards = [bNow, bToday, bViews, bTeam, bNotes, bOrd, bHelp];
   function drawBoard(b) { const A = (lastO && lastO.agents) || [];
     if (b === bNow) b.redraw(A, bPage); else if (b === bToday) b.redraw(lastO || {}); else if (b === bViews) b.redraw(lastD);
-    else if (b === bTeam || b === bNotes) b.redraw(A); else b.redraw(ordData); }
+    else if (b === bTeam || b === bNotes) b.redraw(A); else if (b === bHelp) b.redraw((seats.find((x) => x.id === 'assistant') || {}).a); else b.redraw(ordData); }
   update(null, null);
   if (document.fonts) document.fonts.ready.then(() => update());
 
@@ -774,6 +809,8 @@ export function mount(el, opts) {
       cam.position.lerpVectors(fly.p0, fly.p1, e); ctl.target.lerpVectors(fly.t0, fly.t1, e); if (k >= 1) { fly = null; ctl.enabled = true; } }
     ctl.update();
     for (const g of walls) { nrm.set(0, 0, 1).applyQuaternion(g.quaternion); g.visible = tmp.copy(cam.position).sub(g.getWorldPosition(wp)).dot(nrm) > 0; }
+    for (const g of inners) { nrm.set(0, 0, 1).applyQuaternion(g.quaternion); const low = tmp.copy(cam.position).sub(g.getWorldPosition(wp)).dot(nrm) < 0 && cam.position.y > 2.6;
+      if (low !== !!g.userData.low) { g.userData.low = low; g.scale.y = low ? 0.28 : 1; g.userData.signs.forEach((m) => { m.visible = !low; }); shadowsDirty = true; } } // a wall between the camera and a room drops low
     const T = now / 1000;
     seats.forEach((s, i) => {
       if (s.a) { s.halo.lookAt(cam.position); s.halo.scale.setScalar(1 + 0.3 * (0.5 + 0.5 * Math.sin(T * 3 + i))); }
