@@ -556,7 +556,9 @@ export function mount(el, opts) {
   // people
   const clipP = {};
   const clip = (n) => clipP[n] ||= get('anim/' + n + '.glb').then((g) => g.animations[0]);
-  const fit = (c, names) => { const k = c.clone(); k.tracks = k.tracks.filter((t) => { const [n, p] = t.name.split('.'); return names.has(n) && p !== 'scale' && (p !== 'position' || n === 'Bip01' || n === 'Bip01_Pelvis'); }); return k; };
+  const fit = (c, names) => { const k = c.clone(); k.tracks = k.tracks.filter((t) => { const [n, p] = t.name.split('.'); return names.has(n) && p !== 'scale' && (p !== 'position' || n === 'Bip01' || n === 'Bip01_Pelvis'); });
+    // the walk clip carries the body 1.2 m forward and jumps back every loop: keep only the up-down bob, the code moves him along the route
+    k.tracks.forEach((t) => { if (t.name === 'Bip01.position' && Math.hypot(t.values[t.values.length - 3] - t.values[0], t.values[t.values.length - 1] - t.values[2]) > 0.3) { t.values = t.values.slice(); for (let j = 0; j < t.values.length; j += 3) { t.values[j] = t.values[0]; t.values[j + 2] = t.values[2]; } } }); return k; };
   async function person(s) {
     const [file, sex] = CAST[s.id];
     const g = await get('people/' + file + '.glb'), root = g.scene, names = new Set();
@@ -621,7 +623,7 @@ export function mount(el, opts) {
     P.walk = { pts, k: 0, to: spot }; P.at = null; P.play('walk');
   }
   function stepWalk(P, s, dt) {
-    const w = P.walk, t = w.pts[w.k], r = P.root.position, dx = t.x - r.x, dz = t.z - r.z, L = Math.hypot(dx, dz), v = 1.15 * dt;
+    const w = P.walk, t = w.pts[w.k], r = P.root.position, dx = t.x - r.x, dz = t.z - r.z, L = Math.hypot(dx, dz), v = 0.99 * dt; // the speed of the steps in the clip, so the feet do not slide
     if (L > 0.02) { let d = Math.atan2(dx, dz) - P.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); P.root.rotation.y += d * Math.min(1, dt * 7); }
     if (L <= v) { r.x = t.x; r.z = t.z; if (++w.k >= w.pts.length) { settle(P, s, w.to); seatPerson(s); } }
     else { r.x += (dx / L) * v; r.z += (dz / L) * v; }
