@@ -6,13 +6,14 @@ import { OrbitControls } from 'https://esm.sh/three@0.160.0/examples/jsm/control
 import { RoundedBoxGeometry } from 'https://esm.sh/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'https://esm.sh/three@0.160.0/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'https://esm.sh/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js';
 
 const COL = { ok: '#12A36F', work: '#12A36F', warn: '#E89B0C', err: '#E5484D', wait: '#9AA8A2' };
 const ST = { ok: 'Работает', work: 'Занят делом', warn: 'Нужно внимание', err: 'Не может работать', wait: 'Ждёт данных' };
 const OS = { done: ['выполнено', '#12A36F'], wait: ['в работе', '#E89B0C'], doing: ['делается', '#E89B0C'], noted: ['принято', '#38A0D6'], failed: ['ошибка', '#E5484D'], owner: ['ждёт вас', '#E5484D'] };
 const FONT = 'Manrope, -apple-system, system-ui, sans-serif';
 const PHONE = Math.min(innerWidth, innerHeight) < 600;
-const BASE = new URL('./m/', import.meta.url), V = '?v=5';
+const BASE = new URL('./m/', import.meta.url), V = '?v=6';
 const asset = (p) => new URL(p + V, BASE).href;
 
 // who sits where (order of the desks) and which person plays him
@@ -44,6 +45,21 @@ function mesh(geo, mat, x = 0, y = 0, z = 0, parent, shadow = true) {
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; parent && parent.add(m); return m;
 }
 const rb = (w, h, d, mat, x, y, z, p, r) => mesh(rgeo(w, h, d, r), mat, x, y, z, p);
+// a phone draws every part separately: glue the still parts that share a material into one (1500 parts -> ~150, smooth 360°)
+function bake(root) {
+  root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), bins = new Map();
+  (function walk(o) { for (const c of o.children) { if (c.userData.solo) continue;
+    if (c.isMesh && !c.isInstancedMesh && !c.isSkinnedMesh && !Array.isArray(c.material) && c.visible) {
+      const g = c.geometry, k = c.material.uuid + '|' + Object.keys(g.attributes).sort().join() + '|' + Object.keys(g.morphAttributes).length;
+      if (!bins.has(k)) bins.set(k, []); bins.get(k).push(c); }
+    walk(c); } })(root);
+  for (const list of bins.values()) { if (list.length < 2) continue;
+    const geos = list.map((m) => { const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); return g.applyMatrix4(inv.clone().multiply(m.matrixWorld)); });
+    const merged = mergeGeometries(geos, false); geos.forEach((g) => g.dispose()); if (!merged) continue;
+    const m = new THREE.Mesh(merged, list[0].material); m.castShadow = list.some((x) => x.castShadow); m.receiveShadow = true; root.add(m);
+    list.forEach((x) => x.parent.remove(x)); }
+  return root;
+}
 const UP = new THREE.Vector3(0, 1, 0);
 function limb(a, b, r, mat, p) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), len = d.length();
@@ -76,7 +92,7 @@ function desk(p) { // bench desk like the owner's photos: white top on white ste
 }
 let chairSrc = null; // set by mount(): name -> Promise of the loaded model
 function chair(p, z, exec) { // ergonomic mesh chair with a headrest; exec = the director's tall leather one (models made in Blender)
-  const g = new THREE.Group(); g.position.z = z; p.add(g);
+  const g = new THREE.Group(); g.position.z = z; g.userData.solo = true; p.add(g);
   if (chairSrc) chairSrc(exec ? 'exec_chair' : 'office_chair').then((o) => { const c = o.clone(); c.rotation.y = Math.PI; g.add(c); });
   return g;
 }
@@ -111,24 +127,25 @@ function mouse(p, x, z) { // Apple Magic Mouse
   const m = mesh(G.mouse ||= new THREE.SphereGeometry(0.03, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), MAT.mouse, 0, 0, 0, g); m.scale.set(0.95, 0.36, 1.9);
   return g;
 }
-function plant(p, x, z, s = 1, tall = false) {
-  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); p.add(g);
-  mesh(G.pot ||= new THREE.CylinderGeometry(0.26, 0.2, 0.5, 20), tall ? MAT.potDark : MAT.pot, 0, 0.25, 0, g);
-  const n = tall ? 14 : 9;
-  for (let i = 0; i < n; i++) {
-    const a = i * 2.4, h = tall ? 0.7 + (i / n) * 1.3 : 0.55 + (i % 3) * 0.16, r = tall ? 0.18 + (i % 3) * 0.1 : 0.15 + (i % 2) * 0.12;
-    limb([0, 0.45, 0], [Math.cos(a) * r * 0.6, h - 0.1, Math.sin(a) * r * 0.6], 0.012, MAT.leaf, g);
-    const l = mesh(G.leaf ||= new THREE.SphereGeometry(0.2, 12, 8), i % 2 ? MAT.leaf : MAT.leaf2, Math.cos(a) * r, h, Math.sin(a) * r, g);
-    l.scale.set(tall ? 0.9 : 0.8, 0.22, 1.25); l.rotation.set(0.5 * Math.sin(a), a, 0.4);
-  }
-  return g;
-}
-
 // ---------- what the screens show ----------
-function boardNow(g, w, h, A) {
+function boardNow(g, w, h, A, page = 0) { // the big wall: page 0 = what everyone does now, page 1 = the team's latest work; a live clock
   g.fillStyle = '#F7FAF9'; g.fillRect(0, 0, w, h); g.fillStyle = '#12A36F'; g.fillRect(0, 0, w, 12);
-  g.fillStyle = '#13211B'; g.font = `800 72px ${FONT}`; g.fillText('Что делают сейчас', 70, 120);
-  g.fillStyle = '#7B8A84'; g.font = `600 36px ${FONT}`; g.fillText('eslarma · директор и 10 сотрудников · обновляется каждый час', 70, 176);
+  g.fillStyle = '#13211B'; g.font = `800 72px ${FONT}`; g.fillText(page ? 'Последние дела команды' : 'Что делают сейчас', 70, 120);
+  const last = (A || []).map((a) => a.at).filter(Boolean).sort().pop();
+  g.fillStyle = '#5B6B64'; g.font = `600 36px ${FONT}`; g.fillText(`eslarma · директор и 10 сотрудников${last ? ' · обновлено ' + ago(last) : ''}`, 70, 176);
+  g.textAlign = 'right'; g.fillStyle = '#13211B'; g.font = `800 64px ${FONT}`; g.fillText(new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }), w - 70, 118);
+  [0, 1].forEach((k) => { g.fillStyle = k === page ? '#12A36F' : '#C9D6D0'; g.beginPath(); g.arc(w - 120 + k * 40, 168, 11, 0, 7); g.fill(); }); g.textAlign = 'left';
+  if (page) { // what they did, newest first
+    const F = (A || []).flatMap((a) => (a.log || []).slice(0, 4).map((e) => ({ ...e, name: a.name }))).filter((e) => e.text).sort((x, y) => String(y.at).localeCompare(String(x.at))).slice(0, 7);
+    if (!F.length) { g.fillStyle = '#5B6B64'; g.font = `600 44px ${FONT}`; g.fillText('Записей пока нет.', 70, 300); return; }
+    F.forEach((e, i) => { const y = 225 + i * 112, bad = /ошибк|не может|не принимает/i.test(e.text);
+      rr(g, 70, y, w - 140, 96, 26); g.fillStyle = '#FFFFFF'; g.fill(); g.strokeStyle = '#E3ECE8'; g.lineWidth = 3; g.stroke();
+      g.fillStyle = bad ? '#E5484D' : '#12A36F'; g.beginPath(); g.arc(112, y + 48, 13, 0, 7); g.fill();
+      g.fillStyle = '#5B6B64'; g.font = `700 34px ${FONT}`; g.fillText(hhmm(e.at), 146, y + 60);
+      g.fillStyle = '#13211B'; g.font = `800 38px ${FONT}`; g.fillText(cut(g, e.name, 440), 380, y + 60);
+      g.fillStyle = bad ? '#B42318' : '#33433D'; g.font = `600 36px ${FONT}`; g.fillText(cut(g, e.text, w - 140 - 880), 860, y + 60); });
+    return;
+  }
   (A || []).slice(0, 10).forEach((a, i) => {
     const col = i < 5 ? 0 : 1, row = i % 5, x = 70 + col * 1000, y = 225 + row * 156, c = COL[a.state] || COL.wait;
     rr(g, x, y, 950, 136, 30); g.fillStyle = '#FFFFFF'; g.fill(); g.strokeStyle = '#E3ECE8'; g.lineWidth = 3; g.stroke();
@@ -203,17 +220,101 @@ function boardOrders(g, w, h, d) { // the director's wall: his orders and what b
     g.font = `800 26px ${FONT}`; const sw = g.measureText(st).width + 32; rr(g, w - 92 - sw, y + 16, sw, 40, 12); g.fillStyle = c + '33'; g.fill(); g.fillStyle = c; g.fillText(st, w - 76 - sw, y + 45);
     g.fillStyle = '#FFFFFF'; g.font = `600 34px ${FONT}`; g.fillText(cut(g, o.text, w - 190), 92, y + 92); });
 }
-function screenNow(g, w, h, a) { // left monitor: who he is, what he does now, done today
+// what each worker's own computer shows while he works: the program of his job, with his real current task typed in
+const APP = { lectures: 'Монтаж · лекция', zikr: 'Монтаж · зикр', painter: 'Картины к ролику', qa: 'Проверка ролика', captions: 'Подпись к ролику', publisher: 'Instagram · публикации',
+  analyst: 'Аналитика', strategist: 'План роста', doctor: 'Терминал · проверка систем', reporter: 'Отчёт владельцу' };
+const hash = (s) => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); };
+function typed(s, t, speed = 14) { s = String(s || ''); const n = Math.floor(t * speed) % (s.length + 40); return s.slice(0, Math.min(s.length, n)); }
+function jobView(g, x, y, w, h, a, t) {
+  const id = a.id, k = hash(a.line);
+  if (id === 'lectures' || id === 'zikr') { // video editor: preview with the subtitle being typed, 3 tracks, moving playhead
+    const pw = w * 0.5, ph = h - 120, gr = g.createLinearGradient(x, y, x + pw, y + ph);
+    gr.addColorStop(0, id === 'zikr' ? '#0E4D36' : '#2B3B52'); gr.addColorStop(1, id === 'zikr' ? '#1F7A55' : '#5B4A3A'); g.fillStyle = gr; rr(g, x, y, pw, ph, 8); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.moveTo(x + pw / 2 - 14, y + ph / 2 - 18); g.lineTo(x + pw / 2 + 18, y + ph / 2); g.lineTo(x + pw / 2 - 14, y + ph / 2 + 18); g.fill();
+    g.fillStyle = 'rgba(0,0,0,.55)'; rr(g, x + 10, y + ph - 46, pw - 20, 36, 8); g.fill();
+    g.fillStyle = '#FFFFFF'; g.font = `700 20px ${FONT}`; g.fillText(cut(g, typed(a.line, t, 10) + (t % 1 < 0.5 ? '|' : ''), pw - 40), x + 20, y + ph - 22);
+    g.fillStyle = '#9FB0AA'; g.font = `700 18px ${FONT}`; g.fillText('Клипы', x + pw + 16, y + 22);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) { g.fillStyle = ['#3E6B8C', '#6B8C3E', '#8C6B3E', '#3E8C7A'][(r + c + k) % 4]; rr(g, x + pw + 16 + c * ((w - pw - 32) / 2 + 4), y + 34 + r * 44, (w - pw - 40) / 2, 38, 6); g.fill(); }
+    const ty = y + ph + 10, tw = w; ['#5B8DEF', '#2FD08F', '#F2B33D'].forEach((cl, r) => { let cx = x; let n = 0;
+      while (cx < x + tw - 10) { const L = 60 + ((k >> (r + n)) % 5) * 30; g.fillStyle = cl; rr(g, cx, ty + r * 34, Math.min(L, x + tw - cx), 28, 5); g.fill(); cx += L + 4; n++; } });
+    const px = x + ((t * 40) % tw); g.fillStyle = '#FF5A5F'; g.fillRect(px, ty - 6, 3, 110); return;
+  }
+  if (id === 'painter') { // pictures for the phrases appear one by one
+    const n = Math.floor(t / 1.4) % 8, cw = (w - 20) / 3, ch = (h - 50) / 2;
+    for (let i = 0; i < 6; i++) { const cx = x + (i % 3) * (cw + 10), cy = y + Math.floor(i / 3) * (ch + 10);
+      if (i < n) { const gr = g.createLinearGradient(cx, cy, cx, cy + ch); const hu = (k + i * 47) % 360; gr.addColorStop(0, `hsl(${hu},45%,62%)`); gr.addColorStop(1, `hsl(${(hu + 40) % 360},40%,32%)`);
+        g.fillStyle = gr; rr(g, cx, cy, cw, ch, 8); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(cx + cw * 0.7, cy + ch * 0.3, ch * 0.14, 0, 7); g.fill();
+        g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.moveTo(cx, cy + ch); g.lineTo(cx + cw * 0.4, cy + ch * 0.55); g.lineTo(cx + cw, cy + ch); g.fill(); }
+      else { g.fillStyle = '#E9EEF0'; rr(g, cx, cy, cw, ch, 8); g.fill(); if (i === n) { g.fillStyle = '#12A36F'; g.fillRect(cx + 10, cy + ch - 18, (cw - 20) * ((t % 1.4) / 1.4), 8); g.fillStyle = '#5B6B64'; g.font = `700 18px ${FONT}`; g.fillText('рисую…', cx + 12, cy + 28); } } }
+    g.fillStyle = '#33433D'; g.font = `600 19px ${FONT}`; g.fillText(cut(g, a.line, w), x, y + h - 8); return;
+  }
+  if (id === 'qa') { // checklist ticks one by one
+    const L = ['Звук чистый', 'Картинки по смыслу', 'Подпись без ошибок', 'Длина 15–60 сек', 'Обложка'], n = Math.floor(t / 1.1) % 7;
+    L.forEach((s, i) => { const yy = y + 10 + i * 40, done = i < n;
+      g.fillStyle = done ? '#12A36F' : '#E1E8E5'; rr(g, x, yy, 28, 28, 7); g.fill();
+      if (done) { g.strokeStyle = '#FFF'; g.lineWidth = 4; g.beginPath(); g.moveTo(x + 6, yy + 15); g.lineTo(x + 12, yy + 21); g.lineTo(x + 23, yy + 8); g.stroke(); }
+      else if (i === n) { g.strokeStyle = '#12A36F'; g.lineWidth = 4; g.beginPath(); g.arc(x + 14, yy + 14, 8, t * 6, t * 6 + 4); g.stroke(); }
+      g.fillStyle = done ? '#13211B' : '#5B6B64'; g.font = `700 22px ${FONT}`; g.fillText(s, x + 42, yy + 22); });
+    g.fillStyle = '#33433D'; g.font = `600 19px ${FONT}`; wrap(g, a.line, w, 2).forEach((l, i) => g.fillText(l, x, y + h - 30 + i * 24)); return;
+  }
+  if (id === 'analyst') { // the views chart draws itself
+    const N = 12, n = Math.min(N, 2 + Math.floor(t * 1.5) % (N + 4)); g.strokeStyle = '#EEF3F1'; g.lineWidth = 2;
+    for (let r = 0; r < 4; r++) { g.beginPath(); g.moveTo(x, y + 20 + r * (h - 70) / 3); g.lineTo(x + w, y + 20 + r * (h - 70) / 3); g.stroke(); }
+    const pt = (i) => [x + 10 + i * (w - 20) / (N - 1), y + h - 50 - ((Math.sin(i * 0.9 + k) * 0.3 + 0.35 + i * 0.03) * (h - 90))];
+    g.strokeStyle = '#12A36F'; g.lineWidth = 4; g.beginPath(); for (let i = 0; i < n; i++) { const [px, py] = pt(i); i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke();
+    g.fillStyle = '#12A36F'; for (let i = 0; i < n; i++) { const [px, py] = pt(i); g.beginPath(); g.arc(px, py, 5, 0, 7); g.fill(); }
+    g.fillStyle = '#33433D'; g.font = `600 19px ${FONT}`; g.fillText(cut(g, a.line, w), x, y + h - 10); return;
+  }
+  if (id === 'strategist') { // plan board: cards move from "plan" to "done"
+    const cols = ['План', 'Делаем', 'Готово'], cw = (w - 20) / 3, n = Math.floor(t / 2) % 4;
+    cols.forEach((c, i) => { const cx = x + i * (cw + 10); g.fillStyle = '#EEF3F1'; rr(g, cx, y, cw, h - 40, 10); g.fill(); g.fillStyle = '#33433D'; g.font = `800 20px ${FONT}`; g.fillText(c, cx + 12, y + 28);
+      const cnt = i === 0 ? 3 - Math.min(n, 2) : i === 1 ? 1 : 1 + Math.min(n, 2);
+      for (let j = 0; j < cnt; j++) { g.fillStyle = '#FFFFFF'; rr(g, cx + 10, y + 42 + j * 50, cw - 20, 42, 8); g.fill(); g.fillStyle = ['#12A36F', '#F2B33D', '#5B8DEF'][(j + i) % 3]; g.fillRect(cx + 10, y + 42 + j * 50, 5, 42);
+        g.fillStyle = '#C9D3CF'; g.fillRect(cx + 24, y + 56 + j * 50, cw * 0.55, 8); g.fillRect(cx + 24, y + 70 + j * 50, cw * 0.35, 6); } });
+    g.fillStyle = '#33433D'; g.font = `600 19px ${FONT}`; g.fillText(cut(g, a.line, w), x, y + h - 10); return;
+  }
+  if (id === 'doctor') { // terminal: checks run line by line
+    g.fillStyle = '#0B1110'; rr(g, x, y, w, h, 8); g.fill(); g.font = `600 19px ui-monospace, Menlo, monospace`;
+    const L = ['проверка ключей', 'проверка очереди роликов', 'проверка публикаций', 'проверка расписания', 'проверка агентов'].concat((a.log || []).map((e) => e.text)), n = Math.floor(t / 0.8);
+    for (let i = 0; i < 8; i++) { const s = L[(n + i) % L.length], bad = /ошибк|не может/i.test(s); g.fillStyle = bad ? '#FF8A8C' : '#4BE3A0'; g.fillText(cut(g, (bad ? '✗ ' : '✓ ') + s, w - 30), x + 14, y + 28 + i * 26); }
+    g.fillStyle = '#4BE3A0'; if (t % 1 < 0.5) g.fillRect(x + 14, y + 28 + 8 * 26 - 16, 11, 20); return;
+  }
+  if (id === 'publisher') { // today's posts with an upload bar
+    const S = ['09:00 · лекция', '14:00 · зикр', '20:00 · лекция'], up = (t * 0.12) % 1;
+    S.forEach((s, i) => { const yy = y + i * 62; g.fillStyle = '#F3F6F5'; rr(g, x, yy, w, 54, 10); g.fill();
+      const gr = g.createLinearGradient(x + 8, yy, x + 46, yy + 46); gr.addColorStop(0, '#F58529'); gr.addColorStop(1, '#DD2A7B'); g.fillStyle = gr; rr(g, x + 8, yy + 7, 40, 40, 9); g.fill();
+      g.fillStyle = '#13211B'; g.font = `800 21px ${FONT}`; g.fillText(s, x + 62, yy + 24);
+      g.fillStyle = '#E1E8E5'; rr(g, x + 62, yy + 34, w - 80, 9, 4); g.fill(); g.fillStyle = '#12A36F'; rr(g, x + 62, yy + 34, (w - 80) * (i === 0 ? 1 : i === 1 ? up : 0), 9, 4); g.fill(); });
+    g.fillStyle = '#33433D'; g.font = `600 19px ${FONT}`; wrap(g, a.line, w, 2).forEach((l, i) => g.fillText(l, x, y + h - 30 + i * 24)); return;
+  }
+  // captions, reporter and anyone else: a document being written
+  g.fillStyle = '#13211B'; g.font = `800 22px ${FONT}`; g.fillText(id === 'captions' ? 'Подпись' : 'Документ', x, y + 22);
+  g.font = `600 21px ${FONT}`; const txt = typed(a.line + ' ' + ((a.log || [])[0] || {}).text, t, 16) + (t % 1 < 0.5 ? '|' : ' ');
+  wrap(g, txt, w, 7).forEach((l, i) => g.fillText(l, x, y + 58 + i * 28));
+}
+function screenNow(g, w, h, a, t = 0) { // left monitor: who he is, and his program with the work going on
   const c = COL[a.state] || COL.wait;
-  g.fillStyle = '#0F1D1A'; g.fillRect(0, 0, w, h); g.fillStyle = c; g.fillRect(0, 0, w, 14);
-  g.fillStyle = '#FFFFFF'; g.font = `800 44px ${FONT}`; g.fillText(cut(g, a.name, w - 80), 36, 80);
-  g.font = `800 26px ${FONT}`; const st = ST[a.state] || '', sw = g.measureText(st).width + 34;
-  rr(g, 36, 102, sw, 44, 14); g.fillStyle = c + '33'; g.fill(); g.fillStyle = c; g.fillText(st, 53, 133);
-  g.fillStyle = 'rgba(255,255,255,.5)'; g.font = `700 24px ${FONT}`; g.fillText('СЕЙЧАС', 36, 196);
-  g.fillStyle = '#FFFFFF'; g.font = `600 32px ${FONT}`; wrap(g, a.line || 'Нет данных.', w - 72, 5).forEach((l, k) => g.fillText(l, 36, 238 + k * 42));
-  g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(0, h - 66, w, 66);
-  g.fillStyle = '#2FD08F'; g.font = `800 28px ${FONT}`; g.fillText(`Сегодня сделано: ${a.today || 0}`, 36, h - 23);
-  g.fillStyle = 'rgba(255,255,255,.5)'; g.font = `600 24px ${FONT}`; g.textAlign = 'right'; g.fillText(a.at ? ago(a.at) : '', w - 36, h - 24); g.textAlign = 'left';
+  g.fillStyle = '#0F1D1A'; g.fillRect(0, 0, w, h); g.fillStyle = c; g.fillRect(0, 0, w, 10);
+  g.fillStyle = '#FFFFFF'; g.font = `800 34px ${FONT}`; g.fillText(cut(g, a.name, w - 300), 28, 58);
+  g.font = `800 22px ${FONT}`; const st = ST[a.state] || '', sw = g.measureText(st).width + 30;
+  rr(g, w - 28 - sw, 28, sw, 40, 12); g.fillStyle = c + '33'; g.fill(); g.fillStyle = c; g.fillText(st, w - 13 - sw, 55);
+  const X = 20, Y = 84, WW = w - 40, HH = h - 84 - 58;
+  if (a.id === 'director' || !APP[a.id]) { g.fillStyle = 'rgba(255,255,255,.55)'; g.font = `700 22px ${FONT}`; g.fillText('СЕЙЧАС', 28, Y + 34);
+    g.fillStyle = '#FFFFFF'; g.font = `600 30px ${FONT}`; wrap(g, a.line || 'Нет данных.', w - 56, 6).forEach((l, k) => g.fillText(l, 28, Y + 76 + k * 40)); }
+  else if (a.state === 'wait') { g.fillStyle = '#16302A'; rr(g, X, Y, WW, HH, 14); g.fill(); g.textAlign = 'center';
+    g.fillStyle = '#FFFFFF'; g.font = `800 72px ${FONT}`; g.fillText(new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }), w / 2, Y + HH / 2);
+    g.fillStyle = 'rgba(255,255,255,.75)'; g.font = `600 24px ${FONT}`; g.fillText(cut(g, a.line || 'Ждёт задания', WW - 40), w / 2, Y + HH / 2 + 46); g.textAlign = 'left'; }
+  else { // a light app window like on a real Mac
+    g.fillStyle = '#FFFFFF'; rr(g, X, Y, WW, HH, 14); g.fill(); g.fillStyle = '#ECEFF1'; rr(g, X, Y, WW, 38, 14); g.fill(); g.fillRect(X, Y + 24, WW, 14);
+    ['#FF5F57', '#FEBC2E', '#28C840'].forEach((cl, i) => { g.fillStyle = cl; g.beginPath(); g.arc(X + 22 + i * 22, Y + 19, 7, 0, 7); g.fill(); });
+    g.fillStyle = '#33433D'; g.font = `700 19px ${FONT}`; g.textAlign = 'center'; g.fillText(APP[a.id], w / 2, Y + 26); g.textAlign = 'left';
+    if (a.state === 'err') { g.fillStyle = '#FDECEC'; rr(g, X + 24, Y + 60, WW - 48, HH - 84, 12); g.fill(); g.fillStyle = '#B42318'; g.font = `800 28px ${FONT}`; g.fillText('⚠ Не может работать', X + 48, Y + 108);
+      g.fillStyle = '#5A1A14'; g.font = `600 22px ${FONT}`; wrap(g, a.line, WW - 100, 4).forEach((l, k) => g.fillText(l, X + 48, Y + 148 + k * 30)); }
+    else { g.save(); g.beginPath(); g.rect(X, Y + 38, WW, HH - 38); g.clip(); jobView(g, X + 18, Y + 52, WW - 36, HH - 64, a, t); g.restore(); }
+  }
+  g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(0, h - 52, w, 52);
+  g.fillStyle = '#2FD08F'; g.font = `800 24px ${FONT}`; g.fillText(`Сегодня сделано: ${a.today || 0}`, 28, h - 18);
+  g.fillStyle = 'rgba(255,255,255,.6)'; g.font = `600 21px ${FONT}`; g.textAlign = 'right'; g.fillText(a.at ? ago(a.at) : '', w - 28, h - 19); g.textAlign = 'left';
 }
 function screenLog(g, w, h, a) { // right monitor: his last actions
   g.fillStyle = '#0D2B33'; g.fillRect(0, 0, w, h); g.fillStyle = '#38D6C4'; g.fillRect(0, 0, w, 14);
@@ -252,7 +353,7 @@ export function mount(el, opts) {
   const onTask = opts && typeof opts.task === 'function' ? opts.task : null;
   const scene = new THREE.Scene();
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  renderer.setPixelRatio(Math.min(PHONE ? 1.6 : 2, devicePixelRatio));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.18;
   el.appendChild(renderer.domElement);
@@ -282,12 +383,13 @@ export function mount(el, opts) {
   const boucleMap = () => boucle ||= canvasTex(256, 256, (g) => { g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256); g.lineWidth = 1.3;
     for (let i = 0; i < 2400; i++) { g.strokeStyle = Math.random() < 0.5 ? '#E8E8E8' : '#9A9A9A'; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 1.4 + Math.random() * 2.4, 0, 7); g.stroke(); } });
   const prep = (o, shadow = true) => { o.traverse((m) => { if (!m.isMesh) return; m.castShadow = shadow; m.receiveShadow = true;
+    if (m.material && /^steel/.test(m.material.name)) { m.material.metalness = 0.55; m.material.roughness = 0.3; m.material.envMapIntensity = 1.6; } // stainless looks black in the office light otherwise
     if (m.material && m.material.name === 'boucle') { // soft curly fabric of the white sofa
       const gm = m.geometry; if (!gm.attributes.uv) { const P = gm.attributes.position, uv = new Float32Array(P.count * 2); for (let k = 0; k < P.count; k++) { uv[2 * k] = (P.getX(k) + P.getZ(k)) * 1.6; uv[2 * k + 1] = P.getY(k) * 1.6; } gm.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
       const t = boucleMap(); t.redraw && !t.done && (t.redraw(), t.done = 1); t.tex.wrapS = t.tex.wrapT = THREE.RepeatWrapping; t.tex.colorSpace = THREE.NoColorSpace;
       m.material.bumpMap = t.tex; m.material.bumpScale = 1.2; m.material.roughness = 1; m.material.needsUpdate = true; } }); return o; };
   const models = {};
-  chairSrc = (n) => models[n] ||= get('furn/' + n + '.glb').then((g) => { shadowsDirty = true; return prep(g.scene); });
+  chairSrc = (n) => models[n] ||= get('furn/' + n + '.glb').then((g) => { shadowsDirty = true; return bake(prep(g.scene)); });
 
   const W = 14, D = 11, H = 4.2; // compact office (owner: too much empty space)
   const cam = new THREE.PerspectiveCamera(35, 1, 0.05, 200); const HOME = new THREE.Vector3(11, 11.5, 13.5), HOMET = new THREE.Vector3(0, 0.9, 0);
@@ -297,6 +399,7 @@ export function mount(el, opts) {
   ctl.target.copy(HOMET);
   const stopAuto = () => { ctl.autoRotate = false; };
   renderer.domElement.addEventListener('pointerdown', stopAuto);
+  let turning = 0; ctl.addEventListener('start', () => { turning = 1e12; }); ctl.addEventListener('end', () => { turning = performance.now() + 900; }); // full frame rate while the finger turns the room
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d2c8, 1.35));
   const fill = new THREE.DirectionalLight(0xfff4e8, 0.9); fill.position.set(-8, 7, 12); scene.add(fill); // soft light on faces
@@ -310,7 +413,7 @@ export function mount(el, opts) {
   // walls: a wall with everything on it hides when seen from outside, so the room turns 360°
   const walls = [];
   const wall = (x, z, ry, w) => {
-    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; g.userData.solo = true; scene.add(g);
     rb(w, H, 0.16, MAT.wall, 0, H / 2, -0.08, g, 0.02);
     rb(w, 0.14, 0.04, M(0xFFFFFF), 0, 0.07, 0.02, g, 0.01);
     for (let k = -2; k <= 2; k++) {
@@ -323,19 +426,21 @@ export function mount(el, opts) {
   // local x of a wall: back = world x, left = -world z, right = world z, front = -world x
   const back = wall(0, -D / 2, 0, W), left = wall(-W / 2, 0, Math.PI / 2, D), right = wall(W / 2, 0, -Math.PI / 2, D), front = wall(0, D / 2, Math.PI, W);
 
-  const tv = (p, w, h, x, y, tex) => {
+  const tvs = []; // wall screens: a tap flies the camera in front of one
+  const tv = (p, w, h, x, y, tex, b, pages = 1) => {
     const g = new THREE.Group(); g.position.set(x, y, 0.06); p.add(g);
     rb(w + 0.12, h + 0.12, 0.07, MAT.bezel, 0, 0, 0, g, 0.03);
-    mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), 0, 0, 0.037, g, false);
+    const m = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), 0, 0, 0.037, g, false);
+    m.userData.tv = { m, w, h, b, pages }; tvs.push(m); return m;
   };
   const bNow = canvasTex(2048, 1024, boardNow), bViews = canvasTex(1024, 576, boardViews), bTeam = canvasTex(1024, 576, boardTeam);
   const bToday = canvasTex(1360, 860, boardToday), bNotes = canvasTex(1100, 800, boardNotes), bOrd = canvasTex(1200, 1000, boardOrders);
-  tv(back, 5.0, 2.5, 1.5, 2.55, bNow.tex);
-  tv(back, 2.3, 1.21, 5.45, 3.1, bViews.tex);
-  tv(back, 2.3, 1.21, 5.45, 1.75, bTeam.tex);
-  tv(left, 3.2, 2.02, -0.6, 2.4, bToday.tex);       // over the meeting table (world z 0.6)
-  tv(front, 3.0, 2.18, -2.2, 2.4, bNotes.tex);      // world x = 2.2
-  tv(left, 2.1, 1.75, 3.65, 2.35, bOrd.tex);        // inside the director's cabinet
+  tv(back, 5.0, 2.5, 1.5, 2.55, bNow.tex, bNow, 2);
+  tv(back, 2.3, 1.21, 5.45, 3.1, bViews.tex, bViews);
+  tv(back, 2.3, 1.21, 5.45, 1.75, bTeam.tex, bTeam);
+  tv(left, 3.2, 2.02, -0.6, 2.4, bToday.tex, bToday);       // over the meeting table (world z 0.6)
+  tv(front, 3.0, 2.18, -2.2, 2.4, bNotes.tex, bNotes);      // world x = 2.2
+  tv(left, 2.1, 1.75, 3.65, 2.35, bOrd.tex, bOrd);          // inside the director's cabinet
   const art = (p, x, y, w, h, colors) => {
     const c = canvasTex(400, 600, (g) => { g.fillStyle = '#F6F1EA'; g.fillRect(0, 0, 400, 600);
       colors.forEach((cl, i) => { g.fillStyle = cl; g.beginPath(); g.ellipse(120 + i * 70, 180 + (i % 2) * 200, 150 - i * 20, 210 - i * 30, i * 0.6, 0, 7); g.fill(); }); });
@@ -367,8 +472,6 @@ export function mount(el, opts) {
   const sign = mesh(new THREE.PlaneGeometry(1.2, 0.28), new THREE.MeshBasicMaterial({ map: doorSign.tex, transparent: true, toneMapped: false, side: THREE.DoubleSide }), -5.4, 2.3, CZ + 0.01, scene, false);
   sign.material.side = THREE.DoubleSide;
 
-  plant(scene, -W / 2 + 0.6, D / 2 - 0.6, 1.2, true); plant(scene, W / 2 - 0.6, -D / 2 + 0.6, 1.2, true);
-  plant(scene, W / 2 - 0.6, D / 2 - 0.6, 1.25, true); plant(scene, CX + 0.6, -D / 2 + 0.6, 1.0, true); plant(scene, -W / 2 + 0.6, CZ - 0.6, 1.0, true);
 
   // ---------- 10 worker desks: 5 pods of 2, back to back ----------
   const PODS = [[-1.2, -3.1], [2.2, -3.1], [5.4, -3.1], [0.5, 1.7], [3.9, 1.7]];
@@ -390,7 +493,6 @@ export function mount(el, opts) {
     s.screens = [monitor(g, -0.355, -0.18, 0.1, s.now.tex, 'imac', IMAC[i % IMAC.length]), monitor(g, 0.355, -0.18, -0.1, s.log.tex, 'studio')];
     keyboard(g, -0.06, 0.2); mouse(g, 0.26, 0.2);
     if (i % 3 === 0) mesh(G.mug ||= new THREE.CylinderGeometry(0.04, 0.035, 0.1, 14), M(0xFFFFFF), -0.66, 0.83, 0.15, g);
-    if (i % 4 === 1) { const pl = plant(g, -0.66, -0.25, 0.3); pl.position.y = 0.78; }
     seatUI(s, g, 0, 1.95, 0.7);
     addHit(s, g, 1.8, 2.6, 2.0, 0, 1.3, 0.4);
     s.deskSpot = { parent: g, pos: new THREE.Vector3(0, 0, 0.6), rot: Math.PI };
@@ -417,7 +519,7 @@ export function mount(el, opts) {
 
   // ---------- real models: furniture, then people ----------
   const place = (name, x, z, ry = 0, parent = scene, y = 0, s = 1) => get('furn/' + name + '.glb').then((g) => {
-    const o = prep(g.scene); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); parent.add(o); return o; });
+    const o = bake(prep(g.scene)); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); parent.add(o); return o; });
   const relaxSpots = [];
   const addSpot = (kind, x, z, ry) => { const pv = new THREE.Group(); pv.position.set(x, 0, z); pv.rotation.y = ry; scene.add(pv); relaxSpots.push({ kind, pv, x, z }); };
   rb(3.4, 0.01, 1.9, M(0xCFD2CE, { roughness: 1 }), 1.7, 0.011, 4.45, scene, 0.004).castShadow = false;
@@ -426,13 +528,18 @@ export function mount(el, opts) {
     mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.32, 40), M(0x2B2C2E, { roughness: 0.4 }), 0, 0.17, 0, t);
     mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.16, 16), M(0x6E7E74, { roughness: 0.3 }), 0.1, 0.46, -0.05, t);
     mesh(new THREE.TorusGeometry(0.06, 0.018, 10, 24, Math.PI), M(0xC9A24A, { metalness: 0.8, roughness: 0.3 }), -0.1, 0.38, 0.05, t); }
+  bake(scene); walls.forEach(bake); // all the code-made furniture is ready: glue it
   const furn = [
     place('metal_office_desk', 0, 0, 0, dg), // his desk is 2 x 0.95, the monitors stand on it
     place('drawer_cabinet', -6.3, -5.22, 0), place('wooden_display_shelves_01', -6.75, -2.9, 0),
     // tea / interview table at the left wall: tea set on top, 4 office chairs
     place('tea_set_01', -5.0, 0.6, 0.4, scene, 0.755),
-    // coffee machine on its cart
-    place('CoffeeCart_01', -6.45, 3.3, Math.PI / 2),
+    // coffee station at the left wall: espresso machine with 2 groups, grinder, cups (made in Blender)
+    place('coffee_station', -6.68, 3.35, Math.PI / 2),
+    // real plants (Poly Haven scans) in modern planters
+    place('plant_tall', -W / 2 + 0.55, D / 2 - 0.55, 0.4), place('plant_tall', W / 2 - 0.55, -D / 2 + 0.55, 2.1), place('plant_mid', W / 2 - 0.55, D / 2 - 0.55, 1.2),
+    place('plant_mid', CX + 0.55, -D / 2 + 0.55, 0.7), place('plant_leafy', -W / 2 + 0.5, CZ - 0.55, 2.5), place('plant_leafy', -6.6, 2.2, 1.0),
+    ...seats.filter((x, i) => i % 4 === 1).map((x, i) => place('plant_desk', -0.66, -0.25, i * 1.3, x.g, 0.78)),
     // 2 massage chairs at the front wall, facing the room
     ...[-4.4, -2.7].map((x) => place('massage_chair', x, 4.55, Math.PI).then(() => addSpot('massage', x, 4.55, Math.PI))),
     // lounge at the front wall: curved white boucle sofa, a round armchair, a marble coffee table
@@ -462,7 +569,9 @@ export function mount(el, opts) {
     const B = (n) => root.getObjectByName('Bip01_' + n);
     const P = { root, mixer, acts, cur: null, base: 'sit', hands: [B('L_Hand'), B('R_Hand')],
       arms: [[B('L_UpperArm'), B('L_Forearm'), B('L_Hand')], [B('R_UpperArm'), B('R_Forearm'), B('R_Hand')]], head: B('Head'), mouseAt: Math.random() < 0.5,
-      fingers: ['L', 'R'].map((sd) => ['0', '1', '2', '3', '4'].map((f) => root.getObjectByName(`Bip01_${sd}_Finger${f}1`)).filter(Boolean)),
+      // every finger joint with its straight rest pose, and the bones that tell where the palm looks
+      fingers: ['L', 'R'].map((sd) => [0, 1, 2, 3, 4].map((f) => ['', '1', '2'].map((k) => root.getObjectByName(`Bip01_${sd}_Finger${f}${k}`)).filter(Boolean).map((b) => ({ b, q: b.quaternion.clone() })))),
+      palm: ['L', 'R'].map((sd) => [2, 1, 4].map((f) => root.getObjectByName(`Bip01_${sd}_Finger${f}`))),
       next: 8 + Math.random() * 30 };
     P.play = (k) => { const a = acts[k]; if (P.cur === a) return; a.reset().setEffectiveWeight(1).fadeIn(0.6).play(); if (P.cur) P.cur.fadeOut(0.6); P.cur = a; };
     mixer.addEventListener('finished', () => P.play(P.base));
@@ -471,7 +580,7 @@ export function mount(el, opts) {
   }
   // ---------- where people are, and walking between places along the aisles ----------
   const AISLE = [-4.85, -0.7, 3.35], LINK = [[-2.25, 0.5, 3.8], [-1.0, 2.2, 5.8]];
-  const COFFEE = { pos: new THREE.Vector3(-5.75, 0, 3.35), ry: -Math.PI / 2 };
+  const COFFEE = { pos: new THREE.Vector3(-5.92, 0, 3.35), ry: -Math.PI / 2 };
   function wanted(s) { // the desk, or a relax place when he only waits
     const a = s.a || {};
     if (s.id === 'director' || a.state !== 'wait') { relaxSpots.forEach((r) => { if (r.who === s.id) r.who = null; }); return 'desk'; }
@@ -533,7 +642,7 @@ export function mount(el, opts) {
     const c = seats.filter((x) => x.id !== 'director' && x.person && x.person.at === 'desk' && !(focus && focus.s === x));
     const s = c[Math.floor(Math.random() * c.length)]; if (s) walkTo(s.person, s, COFFEE);
   }
-  let shadowsDirty = true;
+  let shadowsDirty = true, walkShadow = false, lastShadow = 0;
   Promise.all(furn).catch((e) => console.warn('office furniture', e))
     .then(() => { shadowsDirty = true; return Promise.all(seats.map((s) => person(s).catch((e) => console.warn('office person', s.id, e)))); })
     .then(() => { shadowsDirty = true; load.style.display = 'none'; });
@@ -548,13 +657,18 @@ export function mount(el, opts) {
       const a = s.id === 'director' ? dd : by[s.id] || A[i]; if (!a) return;
       s.a = a; const c = new THREE.Color(COL[a.state] || COL.wait);
       s.lamp.material.color = c; s.halo.material.color = c;
-      s.now.redraw(a); s.log.redraw(a); s.tag.redraw(a); seatPerson(s);
+      s.now.redraw(a, performance.now() / 1000); s.log.redraw(a); s.tag.redraw(a); seatPerson(s);
     });
     const tasks = ((dd && dd.tasks) || []).map((t) => ({ at: t.at, to: t.to, to_name: t.to === 'owner' ? 'вам' : t.to_name || (by[t.to] || {}).name, text: 'Ваше задание: ' + t.text, status: t.status }));
     const named = tasks.concat((dd && dd.orders || []).map((x) => ({ ...x, to_name: (by[x.to] || {}).name }))).sort((a, b) => String(b.at).localeCompare(String(a.at)));
     if (dd) { const ds = seats.find((x) => x.id === 'director'); ds.log.redraw({ ...dd, log: named.slice(0, 7).map((x) => ({ at: x.at, text: (x.to_name ? x.to_name + ': ' : '') + x.text + ' — ' + ((OS[x.status] || OS.wait)[0]) })) }); }
-    bNow.redraw(A); bToday.redraw(lastO || {}); bViews.redraw(lastD); bTeam.redraw(A); bNotes.redraw(A); bOrd.redraw(dd ? { ...dd, orders: named } : null);
+    ordData = dd ? { ...dd, orders: named } : null; boards.forEach((b) => drawBoard(b));
   }
+  let ordData = null, bPage = 0;
+  const boards = [bNow, bToday, bViews, bTeam, bNotes, bOrd];
+  function drawBoard(b) { const A = (lastO && lastO.agents) || [];
+    if (b === bNow) b.redraw(A, bPage); else if (b === bToday) b.redraw(lastO || {}); else if (b === bViews) b.redraw(lastD);
+    else if (b === bTeam || b === bNotes) b.redraw(A); else b.redraw(ordData); }
   update(null, null);
   if (document.fonts) document.fonts.ready.then(() => update());
 
@@ -576,22 +690,35 @@ export function mount(el, opts) {
     ui.style.display = 'flex'; bSwap.style.display = focus.k === 2 ? 'none' : ''; bSwap.textContent = 'Журнал ›'; bTask.style.display = s.id === 'director' && onTask ? '' : 'none';
     const h = el.querySelector('.of3h'); if (h) h.style.opacity = 0;
   }
+  function viewTv(t) { // straight in front of the wall screen, the whole screen in view
+    const c = t.m.getWorldPosition(tmpA.clone()), n = tmpB.set(0, 0, 1).applyQuaternion(t.m.getWorldQuaternion(q)).clone();
+    const vf = (cam.fov * Math.PI) / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * cam.aspect);
+    const dist = Math.max(t.h / 2 / Math.tan(vf / 2), t.w / 2 / Math.tan(hf / 2)) * 1.22;
+    flyTo(c.clone().addScaledVector(n, dist), c);
+  }
+  function openTv(t) {
+    stopAuto(); marks(false, null); focus = { tv: t }; Object.assign(ctl, { minDistance: 0.3, maxDistance: 12 }); viewTv(t);
+    ui.style.display = 'flex'; bSwap.style.display = t.pages > 1 ? '' : 'none'; bSwap.textContent = 'Дальше ›'; bTask.style.display = 'none';
+    drawBoard(t.b); const h = el.querySelector('.of3h'); if (h) h.style.opacity = 0;
+  }
   function close() { box.style.display = 'none'; marks(true); focus = null; ui.style.display = 'none'; Object.assign(ctl, { minDistance: 5, maxDistance: 40 }); flyTo(HOME.clone(), HOMET.clone(), 1.2); }
   bBack.onclick = close;
-  bSwap.onclick = () => { if (!focus) return; focus.k = focus.k ? 0 : 1; bSwap.textContent = focus.k ? '‹ Сейчас' : 'Журнал ›'; view(focus.s, focus.k); };
+  bSwap.onclick = () => { if (!focus) return; if (focus.tv) { bPage = (bPage + 1) % focus.tv.pages; pageAt = performance.now() + 12000; drawBoard(focus.tv.b); return; } focus.k = focus.k ? 0 : 1; bSwap.textContent = focus.k ? '‹ Сейчас' : 'Журнал ›'; view(focus.s, focus.k); };
 
   const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(); let down = null;
   renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', (e) => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return; down = null;
     const r = renderer.domElement.getBoundingClientRect(); v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(v2, cam); const h = ray.intersectObjects(picks, false)[0];
-    if (h && h.object.userData.s !== (focus && focus.s)) open(h.object.userData.s);
+    ray.setFromCamera(v2, cam); const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+    const h = ray.intersectObjects(picks.concat(tvs), false).find((x) => x.object.userData.tv ? shown(x.object) : true); if (!h) return;
+    const t = h.object.userData.tv;
+    if (t) { if (!focus || focus.tv !== t) openTv(t); } else if (h.object.userData.s !== (focus && focus.s)) open(h.object.userData.s);
   });
 
-  function size() { const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < 500 ? 50 : w < 800 ? 40 : 34; cam.updateProjectionMatrix(); if (focus) view(focus.s, focus.k); }
+  function size() { const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < 500 ? 50 : w < 800 ? 40 : 34; cam.updateProjectionMatrix(); if (focus) focus.tv ? viewTv(focus.tv) : view(focus.s, focus.k); }
   new ResizeObserver(size).observe(el); size();
-  const wp = new THREE.Vector3(), tmp = new THREE.Vector3(); let lastR = 0;
+  const wp = new THREE.Vector3(), tmp = new THREE.Vector3(); let lastR = 0, scrAt = 0, scrK = 0, focAt = 0, pageAt = performance.now() + 10000, tvAt = 0;
   setTimeout(() => { ctl.autoRotate = false; }, 25000);
   // ---------- real work: both hands on the keyboard, the right one goes to the mouse now and then ----------
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _p = new THREE.Vector3();
@@ -610,8 +737,8 @@ export function mount(el, opts) {
     fo.getWorldPosition(_b); ha.getWorldPosition(_c);
     aim(fo, _c.sub(_b).normalize(), _d.copy(T).sub(_b).normalize());
   }
-  const KEYS = [new THREE.Vector3(-0.13, 0.805, 0.245), new THREE.Vector3(0.01, 0.805, 0.245)], MOUSE = new THREE.Vector3(0.26, 0.805, 0.255);
-  const tL = new THREE.Vector3(), tR = new THREE.Vector3(), pole = new THREE.Vector3();
+  const KEYS = [new THREE.Vector3(-0.13, 0.86, 0.255), new THREE.Vector3(0.01, 0.86, 0.255)], MOUSE = new THREE.Vector3(0.26, 0.83, 0.27);
+  const tL = new THREE.Vector3(), tR = new THREE.Vector3(), pole = new THREE.Vector3(), _f = new THREE.Vector3(), _o = new THREE.Vector3(), _s = new THREE.Vector3(), _t = new THREE.Vector3();
   function work(P, s, T, i) {
     P.root.updateMatrixWorld(true);
     if (Math.sin(T * 0.21 + i * 2.1) > 0.55 !== P.mouseAt) P.mouseAt = !P.mouseAt;
@@ -623,14 +750,23 @@ export function mount(el, opts) {
     // elbows out and down: pole in the person's own space (he faces his +z)
     ik(P.arms[0], tL, P.root.localToWorld(pole.set(0.55, 0.5, -0.25)));
     ik(P.arms[1], tR, P.root.localToWorld(pole.set(-0.55, 0.5, -0.25)));
-    P.fingers.forEach((fs, j) => fs.forEach((f, n) => f.rotateZ((burst ? 0.5 : 0.12) * Math.max(0, Math.sin(T * 15 + n * 1.3 + j * 2 + i)))));
+    // hands lie on the keys: palm down, fingers forward and a little down, the index finger inside
+    P.root.localToWorld(_f.set(0, -0.2, 1)).sub(P.root.getWorldPosition(_o)).normalize();
+    P.fingers.forEach((fs, j) => { const typing = j === 0 || !P.mouseAt;
+      fs.forEach((seg, f) => seg.forEach(({ b, q }, k) => { b.quaternion.copy(q);
+        const press = typing && burst && f ? 0.45 * Math.max(0, Math.sin(T * (11 + f * 3.3) + i * 1.7 + f * 2.1 + j)) : 0;
+        b.rotateZ(f === 0 ? 0.12 + 0.1 * k : (typing ? [0.22, 0.35, 0.25][k] : [0.12, 0.18, 0.1][k]) + (k === 0 ? press : press * 0.6)); })); });
+    P.palm.forEach(([mid, idx, pnk], j) => { if (!mid || !idx || !pnk) return; const ha = P.arms[j][2];
+      ha.getWorldPosition(_o); mid.getWorldPosition(_s); aim(ha, _s.sub(_o).normalize(), _f);
+      P.root.localToWorld(_t.set(j ? 1 : -1, 0, 0)).sub(P.root.getWorldPosition(_o)); _t.addScaledVector(_f, -_t.dot(_f)).normalize();
+      idx.getWorldPosition(_s); pnk.getWorldPosition(_o); _s.sub(_o); _s.addScaledVector(_f, -_s.dot(_f)).normalize(); aim(ha, _s, _t); });
   }
   const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
   function frame() {
     requestAnimationFrame(frame);
     if (!el.offsetParent || document.hidden) return;
     const now = performance.now();
-    if (!fly && now - lastR < 1000 / 31) return; // ~30 fps is enough and saves the battery
+    if (now - lastR < (fly || now < turning ? 1000 / 61 : 1000 / 31)) return; // ~30 fps is enough and saves the battery
     const dt = Math.min(0.1, (now - lastR) / 1000 || 0.016); lastR = now;
     if (fly) { const k = Math.min(1, (now - fly.s) / fly.dur), e = ease(k);
       cam.position.lerpVectors(fly.p0, fly.p1, e); ctl.target.lerpVectors(fly.t0, fly.t1, e); if (k >= 1) { fly = null; ctl.enabled = true; } }
@@ -641,12 +777,18 @@ export function mount(el, opts) {
       if (s.a) { s.halo.lookAt(cam.position); s.halo.scale.setScalar(1 + 0.3 * (0.5 + 0.5 * Math.sin(T * 3 + i))); }
       const P = s.person; if (!P) return;
       P.mixer.update(dt);
-      if (P.walk) { stepWalk(P, s, dt); shadowsDirty = true; }
+      if (P.walk) { stepWalk(P, s, dt); walkShadow = true; }
       else if (P.at === COFFEE && now > P.back) walkTo(P, s, wanted(s));
       else if (P.base === 'sit' && P.cur === P.acts.sit && P.root.visible && P.arms[0][0]) work(P, s, T, i);
     });
     if (seats.length && seats.every((x) => !x.person || x.person.at !== undefined)) coffeeBreak(now);
-    if (shadowsDirty) { renderer.shadowMap.needsUpdate = true; shadowsDirty = false; }
+    // live screens: one worker's monitor at a time (each every ~3 s), the one in a close-up 4 times a second, the big wall turns its page every 10 s
+    if (now > scrAt) { scrAt = now + 300; const s = seats[scrK++ % seats.length]; if (s.a && !(focus && focus.s === s)) s.now.redraw(s.a, T); }
+    if (focus && focus.s && focus.s.a && now > focAt) { focAt = now + 250; focus.s.now.redraw(focus.s.a, T); }
+    if (now > pageAt) { pageAt = now + 10000; bPage = (bPage + 1) % 2; drawBoard(bNow); }
+    if (focus && focus.tv && now > tvAt) { tvAt = now + 1000; drawBoard(focus.tv.b); }
+    if (walkShadow && now - lastShadow > 450) { shadowsDirty = true; walkShadow = false; } // shadows of walking people: twice a second is enough
+    if (shadowsDirty) { renderer.shadowMap.needsUpdate = true; shadowsDirty = false; lastShadow = now; }
     renderer.render(scene, cam);
   }
   if (/o3dbg/.test(location.hash)) window.__o3 = { cam, ctl, scene, seats, relaxSpots, walkTo, settle, COFFEE, go: () => { nextCoffee = 0; } }; // only for checks
