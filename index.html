@@ -323,7 +323,7 @@ nav button[data-v=office].on .fab{transform:translateY(-18px) scale(1.05)}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
 </head>
-<body data-build="1796630954">
+<body data-build="1796631363">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/></symbol>
 <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M7 4v16M17 4v16M2 12h20"/></symbol>
@@ -742,7 +742,7 @@ const VT={home:['Статистика','now'],queue:['Очередь',''],ai:['A
 const AGI={lectures:'film',zikr:'moon',painter:'brush',qa:'check',captions:'pen',publisher:'share',analyst:'eye',strategist:'chart',doctor:'tool',reporter:'doc'};
 const AGS={ok:['Работает','#12A36F'],work:['Занят делом','#12A36F'],warn:['Нужно внимание','#C77700'],err:['Не может работать','#E5484D'],wait:['Ждёт данных','#93A19B']};
 const ago=s=>{if(!s)return'';const m=Math.round((Date.now()-new Date(s))/60000);return m<1?'только что':m<60?m+' мин назад':m<2880?Math.round(m/60)+' ч назад':Math.round(m/1440)+' дн назад'};
-function ofc(){const o=D&&D.office;if(!o){$('#ofg').innerHTML='<div class="empty">Сотрудники ещё не прислали отчёт. Он приходит каждый час.</div>'of3d(null);return}
+function ofc(){const o=D&&D.office;if(!o){$('#ofg').innerHTML='<div class="empty">Сотрудники ещё не прислали отчёт. Он приходит каждый час.</div>';of3d(null);return}
   const A=o.agents||[],t=o.today||{},n=t.published||0,pl=t.plan||6,f=Math.min(1,n/pl),C=2*Math.PI*44;
   $('#ofr').innerHTML='<svg viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="44" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="10"/><circle cx="52" cy="52" r="44" fill="none" stroke="#2FD08F" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+(C*f).toFixed(1)+' '+C.toFixed(1)+'"/></svg><i>'+Math.round(f*100)+'%</i>';
   $('#ofn').textContent=n+' из '+pl+' роликов';
