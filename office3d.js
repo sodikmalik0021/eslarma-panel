@@ -21,8 +21,11 @@ const ORDER = ['lectures', 'zikr', 'painter', 'qa', 'captions', 'publisher', 'an
 const CAST = { // everyone in business clothes (owner 2026-12-07)
   lectures: ['Business_Male_01', 'm'], zikr: ['Business_Female_02', 'f'], painter: ['Business_Male_05', 'm'], qa: ['Business_Female_01', 'f'],
   captions: ['Business_Female_03', 'f'], publisher: ['Business_Male_02', 'm'], analyst: ['Business_Male_03', 'm'], strategist: ['Business_Male_04', 'm'],
-  doctor: ['Business_Male_06', 'm'], reporter: ['Business_Female_04', 'f'], director: ['Male_Adult_03', 'm'], assistant: ['Business_Male_07', 'm'],
+  doctor: ['Business_Male_06', 'm'], reporter: ['Business_Female_04', 'f'], director: ['Male_Adult_03', 'm'], assistant: ['Female_Adult_01', 'f'],
 };
+// the assistant is a young blonde woman who chooses her own outfit every day (owner 2026-12-07)
+const LOOKS = ['Female_Adult_01', 'Female_Adult_13', 'Female_Adult_17'];
+{ const day = Math.floor((Date.now() + 6 * 3600e3) / 864e5); CAST.assistant[0] = LOOKS[((day * 2654435761) >>> 0) % LOOKS.length]; }
 const CLIPS = { sit: 'sit_table_idle_neutral_01', think: 'sit_table_gestic_thoughtful', look: 'sit_table_idle_look_around', relax: 'sit_chair_idle_relaxed_01', walk: 'walk_neutral_01', idle: 'idle_neutral_01', drink: 'drink_drinking' };
 
 // ---------- small helpers ----------
@@ -294,7 +297,7 @@ function jobView(g, x, y, w, h, a, t) {
 }
 function boardHelp(g, w, h, a) { // the assistant's wall: what he found and fixed
   a = a || {}; g.fillStyle = '#0F1B2A'; g.fillRect(0, 0, w, h); g.fillStyle = '#7C9CFF'; g.fillRect(0, 0, w, 12);
-  g.fillStyle = '#FFFFFF'; g.font = `800 60px ${FONT}`; g.fillText('Помощник: что исправил', 60, 104);
+  g.fillStyle = '#FFFFFF'; g.font = `800 60px ${FONT}`; g.fillText('Помощница: что исправила', 60, 104);
   g.fillStyle = 'rgba(255,255,255,.72)'; g.font = `600 32px ${FONT}`; g.fillText(cut(g, a.line || 'Слушаю вас.', w - 120), 60, 156);
   const L = (a.log || []).slice(0, 5);
   if (!L.length) { g.fillStyle = 'rgba(255,255,255,.8)'; g.font = `600 36px ${FONT}`; wrap(g, 'Пока исправлений нет. Скажите ему, что не так, — он сам найдёт причину и починит.', w - 120, 3).forEach((l, k) => g.fillText(l, 60, 250 + k * 50)); return; }
@@ -458,7 +461,7 @@ export function mount(el, opts) {
   };
   // local x of a wall: back = world x, left = -world z, right = world z, front = -world x
   const back = wall(0, -D / 2, 0, W), left = wall(-W / 2, 0, Math.PI / 2, D), front = wall(0, D / 2, Math.PI, W);
-  const right = innerWall(W / 2, 0, -Math.PI / 2, D, [[-2.4, 'ДИРЕКТОР'], [1.3, 'ПОМОЩНИК']]);
+  const right = innerWall(W / 2, 0, -Math.PI / 2, D, [[-2.4, 'ДИРЕКТОР'], [1.3, 'ПОМОЩНИЦА']]);
   const right2 = wall(RX, 0, -Math.PI / 2, D), back2 = wall(RC, -D / 2, 0, EXT), front2 = wall(RC, D / 2, Math.PI, EXT);
   const split = innerWall(RC, 0, Math.PI, EXT); // between the two rooms, its face looks into the director's room
 
@@ -541,13 +544,23 @@ export function mount(el, opts) {
   for (const x of [RC - 0.5, RC + 0.5]) { const c = chair(scene, 0); c.position.set(x, 0, -2.2); } // visitors in front of the director
 
   // the assistant: fixes the program himself and hurries the others; his own room next to the director
-  const ag = new THREE.Group(); ag.position.set(RC, 0, 2.95); ag.rotation.y = Math.PI; scene.add(ag); desk(ag);
+  const ag = new THREE.Group(); ag.position.set(RC + 0.95, 0, 1.45); ag.rotation.y = Math.PI; scene.add(ag); desk(ag);
   const asst = { id: 'assistant', g: ag, chair: chair(ag, 0.7), now: canvasTex(800, 473, screenNow), log: canvasTex(800, 473, screenLog) };
   asst.screens = [monitor(ag, -0.355, -0.18, 0.1, asst.now.tex, 'imac', 0xD3C7E2), monitor(ag, 0.355, -0.18, -0.1, asst.log.tex, 'studio')];
   keyboard(ag, -0.06, 0.2); mouse(ag, 0.26, 0.2); mesh(G.mug ||= new THREE.CylinderGeometry(0.04, 0.035, 0.1, 14), M(0xFFFFFF), -0.66, 0.83, 0.15, ag);
   seatUI(asst, ag, 0, 1.95, 0.7); addHit(asst, ag, 1.8, 2.6, 2.0, 0, 1.3, 0.4);
   asst.deskSpot = { parent: ag, pos: new THREE.Vector3(0, 0, 0.6), rot: Math.PI };
   seats.push(asst);
+  // her fitness corner: a mat, dumbbells, a kettlebell and a ball in the free half of the room (she trains there in leggings)
+  const FIT = { pos: new THREE.Vector3(RC - 0.55, 0, 3.95), ry: 0, fit: true };
+  { const mat = rb(0.72, 0.012, 1.85, M(0x6FA79A, { roughness: 0.9 }), FIT.pos.x, 0.006, FIT.pos.z, scene, 0.004); mat.castShadow = false;
+    const iron = M(0x2B2E33, { roughness: 0.35, metalness: 0.4 }), pink = M(0xE7A2B4, { roughness: 0.5 });
+    for (const [dx, dz] of [[0.55, -0.55], [0.55, -0.3]]) { const db = new THREE.Group(); db.position.set(FIT.pos.x + dx, 0.05, FIT.pos.z + dz); scene.add(db);
+      mesh(G.dbar ||= new THREE.CylinderGeometry(0.014, 0.014, 0.26, 10), MAT.chrome, 0, 0, 0, db).rotation.z = Math.PI / 2;
+      for (const sx of [-0.11, 0.11]) mesh(G.dw ||= new THREE.CylinderGeometry(0.048, 0.048, 0.06, 16), pink, sx, 0, 0, db).rotation.z = Math.PI / 2; }
+    const kb = mesh(G.kb ||= new THREE.SphereGeometry(0.11, 18, 14), iron, FIT.pos.x + 0.62, 0.11, FIT.pos.z + 0.1, scene);
+    mesh(G.kbh ||= new THREE.TorusGeometry(0.06, 0.013, 8, 18, Math.PI), iron, 0, 0.11, 0, kb);
+    mesh(G.ball ||= new THREE.SphereGeometry(0.32, 28, 20), M(0xC9D6E8, { roughness: 0.4 }), FIT.pos.x - 1.15, 0.32, FIT.pos.z + 0.85, scene); }
 
   // ---------- real models: furniture, then people ----------
   const place = (name, x, z, ry = 0, parent = scene, y = 0, s = 1) => get('furn/' + name + '.glb').then((g) => {
@@ -626,6 +639,7 @@ export function mount(el, opts) {
     if (spot === 'desk') { const d = s.deskSpot; d.parent.updateMatrixWorld(true); const p = d.parent.localToWorld(d.pos.clone());
       return { p, out: d.parent.localToWorld(d.pos.clone().add(new THREE.Vector3(0, 0, 1))).sub(p).normalize(), chair: true }; }
     if (spot === COFFEE) return { p: COFFEE.pos.clone(), out: new THREE.Vector3(1, 0, 0) };
+    if (spot === FIT) return { p: FIT.pos.clone(), out: new THREE.Vector3(0, 0, -1) };
     return { p: spot.pv.position.clone(), out: new THREE.Vector3(Math.sin(spot.pv.rotation.y), 0, Math.cos(spot.pv.rotation.y)) };
   }
   const aisleOf = (q) => { if (Math.abs(q.out.z) < 0.5) { let b = 0; AISLE.forEach((z, k) => { if (Math.abs(z - q.p.z) < Math.abs(AISLE[b] - q.p.z)) b = k; }); return b; }
@@ -643,15 +657,22 @@ export function mount(el, opts) {
     return pts;
   }
   function settle(P, s, spot) { // sit down (or stand with a coffee) at a place
-    P.at = spot; P.walk = null; P.goal = null;
+    P.at = spot; P.walk = null; P.goal = null; if (spot !== FIT) sporty(P, false);
     if (spot === 'desk') { const d = s.deskSpot; d.parent.add(P.root); P.root.position.copy(d.pos); P.root.rotation.set(0, d.rot, 0);
       P.base = (s.a || {}).state === 'err' && s.id !== 'director' ? 'think' : 'sit'; }
+    else if (spot === FIT) { scene.add(P.root); P.root.position.copy(FIT.pos); P.root.rotation.set(0, FIT.ry, 0); P.base = 'idle'; P.back = performance.now() + 40000 + Math.random() * 20000; sporty(P, true); }
     else if (spot === COFFEE) { scene.add(P.root); P.root.position.copy(COFFEE.pos); P.root.rotation.set(0, COFFEE.ry, 0); P.base = 'drink'; P.back = performance.now() + 9000; }
     else { spot.pv.add(P.root); const m = spot.kind === 'massage'; P.root.position.set(0, m ? 0.08 : spot.kind === 'arm' ? -0.09 : -0.11, m ? 0.17 : spot.kind === 'arm' ? 0.06 : -0.1); P.root.rotation.set(m ? -0.46 : 0, 0, 0); P.base = 'relax'; }
     shadowsDirty = true; P.play(P.base);
   }
+  function roomRoute(a, b) { // the assistant only walks inside her room: from the chair, past the desk's left end, to the mat (and back)
+    const V = (x, z) => new THREE.Vector3(x, 0, z), side = (q) => (q.chair ? q.p.clone().addScaledVector(V(q.out.z, -q.out.x), 0.45) : null);
+    const turn = V(ag.position.x - 1.3, 0.9), pts = [];
+    if (a.chair) pts.push(side(a), turn); else pts.push(turn);
+    if (b.chair) pts.push(side(b)); pts.push(b.p.clone()); return pts;
+  }
   function walkTo(P, s, spot) {
-    const pts = route(poseOf(s, P.at), poseOf(s, spot));
+    const pts = s.id === 'assistant' ? roomRoute(poseOf(s, P.at), poseOf(s, spot)) : route(poseOf(s, P.at), poseOf(s, spot));
     scene.attach(P.root); const r = P.root.position, t = pts[0]; r.y = 0;
     P.root.rotation.set(0, Math.atan2(t.x - r.x, t.z - r.z), 0);
     P.walk = { pts, k: 0, to: spot }; P.at = null; P.play('walk');
@@ -666,10 +687,31 @@ export function mount(el, opts) {
     const P = s.person; if (!P) return;
     const want = wanted(s);
     if (P.at === undefined) { settle(P, s, want); return; }       // first time: he is already there
-    if (P.walk || P.at === COFFEE) return;                        // finishes the trip first
+    if (P.walk || P.at === COFFEE || P.at === FIT) return;        // finishes the trip (or the workout) first
     if (P.at !== want) { walkTo(P, s, want); return; }
     const base = want === 'desk' ? ((s.a || {}).state === 'err' && s.id !== 'director' ? 'think' : 'sit') : 'relax';
     if (P.base !== base) { P.base = base; P.play(base); }
+  }
+  function sporty(P, on) { // denim blue of the body texture -> black leggings
+    P.root.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) {
+      if (!m.map || !m.map.image || /head|opacity/i.test(m.name)) continue;
+      if (!m.userData.day) m.userData.day = m.map;
+      if (on && !m.userData.gym) { const im = m.map.image, c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+        const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+        for (let i = 0; i < px.length; i += 4) { const r = px[i], gg = px[i + 1], b = px[i + 2];
+          if (b > r + 4 && b >= gg - 2 && b > 50) { const l = (r + gg + b) / 3; px[i] = px[i + 1] = 14 + l * 0.16; px[i + 2] = 18 + l * 0.18; } }
+        g.putImageData(d, 0, 0); const t = m.map.clone(); t.image = c; t.needsUpdate = true; m.userData.gym = t; }
+      const want = on ? m.userData.gym : m.userData.day; if (want && m.map !== want) { m.map = want; m.needsUpdate = true; } } });
+  }
+  let nextFit = performance.now() + 20000; // now and then she goes to train
+  function exercise(P, T) { // squats with the arms forward, then overhead reaches
+    const B = (n) => P.root.getObjectByName('Bip01_' + n), k = 0.5 - 0.5 * Math.cos(T * 2.2), sq = Math.floor(T / 12) % 2 === 0;
+    P.fitB ||= { th: [B('L_Thigh'), B('R_Thigh')], ca: [B('L_Calf'), B('R_Calf')], ft: [B('L_Foot'), B('R_Foot')], ua: [B('L_UpperArm'), B('R_UpperArm')], pel: B('Pelvis'), sp: B('Spine'), root: B('') || P.root.getObjectByName('Bip01') };
+    const F = P.fitB, a = (sq ? 0.9 : 0) * k; // measured on the Rocketbox rig: +Z on a thigh swings it forward, -Z on a calf bends the knee, +Z on the spine leans forward
+    F.th.forEach((b) => b && b.rotateZ(a)); F.ca.forEach((b) => b && b.rotateZ(-2 * a)); F.ft.forEach((b) => b && b.rotateZ(a));
+    if (F.sp) F.sp.rotateZ(0.45 * a);
+    F.ua.forEach((b, j) => b && (sq ? b.rotateZ(-1.35 * k) : b.rotateY((j ? 1 : -1) * 2.5 * k))); // arms forward in a squat, up over the head in a reach
+    P.root.position.y = -0.83 * (1 - Math.cos(a)); // the hips go down as much as the bent legs get shorter, so the feet stay on the mat
   }
   let nextCoffee = performance.now() + 15000; // now and then someone goes for a coffee
   function coffeeBreak(now) {
@@ -685,7 +727,7 @@ export function mount(el, opts) {
 
   // ---------- live data ----------
   let lastO = null, lastD = null;
-  const ASSIST0 = { id: 'assistant', name: 'Помощник', state: 'wait', today: 0, line: 'Слушаю вас: скажите, что исправить или почему не вышел ролик.', log: [] };
+  const ASSIST0 = { id: 'assistant', name: 'Помощница', state: 'wait', today: 0, line: 'Слушаю вас: скажите, что исправить или почему не вышел ролик.', log: [] };
   function update(o, Dt) {
     lastO = o || lastO; lastD = Dt || lastD; const A = (lastO && lastO.agents) || [];
     const by = Object.fromEntries(A.map((a) => [a.id, a]));
@@ -819,6 +861,8 @@ export function mount(el, opts) {
       P.mixer.update(dt);
       if (P.walk) { stepWalk(P, s, dt); walkShadow = true; }
       else if (P.at === COFFEE && now > P.back) walkTo(P, s, wanted(s));
+      else if (P.at === FIT) { if (now > P.back || (focus && focus.s === s) || (s.a && s.a.state !== 'wait')) { P.root.position.y = 0; walkTo(P, s, 'desk'); } else exercise(P, T); }
+      else if (s.id === 'assistant' && P.at === 'desk' && now > nextFit && !(focus && focus.s === s) && (!s.a || s.a.state === 'wait')) { nextFit = now + 120000 + Math.random() * 90000; walkTo(P, s, FIT); }
       else if (P.base === 'sit' && P.cur === P.acts.sit && P.root.visible && P.arms[0][0]) work(P, s, T, i);
     });
     if (seats.length && seats.every((x) => !x.person || x.person.at !== undefined)) coffeeBreak(now);
@@ -831,7 +875,7 @@ export function mount(el, opts) {
     if (shadowsDirty) { renderer.shadowMap.needsUpdate = true; shadowsDirty = false; lastShadow = now; }
     renderer.render(scene, cam);
   }
-  if (/o3dbg/.test(location.hash)) window.__o3 = { cam, ctl, scene, seats, relaxSpots, walkTo, settle, COFFEE, go: () => { nextCoffee = 0; } }; // only for checks
+  if (/o3dbg/.test(location.hash)) window.__o3 = { cam, ctl, scene, seats, relaxSpots, walkTo, settle, COFFEE, FIT, fit: () => { nextFit = 0; }, go: () => { nextCoffee = 0; } }; // only for checks
   frame();
   return {
     update,
