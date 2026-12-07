@@ -332,7 +332,7 @@ nav button[data-v=office].on .fab{transform:translateY(-18px) scale(1.05)}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
 </head>
-<body data-build="1796661500">
+<body data-build="1796661600">
 <script>/* safety net: even if the main code fails, the phone picks up a fixed version by itself */
 (function(){var b=document.body.dataset.build;function chk(){fetch('index.html?'+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/data-build="(\d+)"/);if(m&&+m[1]>+b&&!sessionStorage['up'+m[1]]){sessionStorage['up'+m[1]]=1;location.replace(location.pathname+'?'+Date.now())}}).catch(function(){})}chk();setInterval(chk,120000)})();</script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -474,7 +474,7 @@ const keep=s=>{S=s&&{a:s.access_token,r:s.refresh_token,e:Date.now()+s.expires_i
 async function auth(type,body){const r=await fetch(U+'/auth/v1/token?grant_type='+type,{method:'POST',headers:{apikey:K,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Object.assign(Error('auth'),{code:r.status});keep(await r.json())}
 async function api(cmd,arg,more){
   if(S&&S.e-Date.now()<60000){try{await auth('refresh_token',{refresh_token:S.r})}catch(e){if(e.code>=400&&e.code<500){keep(null);show()}throw e}}
-  const r=await fetch(U+'/functions/v1/'+((more||{}).fn||'eslarma'),{method:'POST',headers:{apikey:K,Authorization:'Bearer '+S.a,'Content-Type':'application/json'},body:JSON.stringify({cmd,arg,...more}),signal:AbortSignal.timeout(cmd==='ask'?90000:25000)});
+  const r=await fetch(U+'/functions/v1/'+((more||{}).fn||'eslarma'),{method:'POST',headers:{apikey:K,Authorization:'Bearer '+S.a,'Content-Type':'application/json'},body:JSON.stringify({cmd,arg,...more}),signal:AbortSignal.timeout(cmd==='ask'?90000:cmd==='say'?70000:25000)});
   const d=await r.json().catch(()=>({}));
   if(r.status===401){keep(null);show()}
   if(!r.ok)throw Object.assign(Error(d.error||'http'),{kind:d.error,http:d.http,len:d.len});
@@ -780,8 +780,8 @@ function of3d(o){if(!$('#v-office').classList.contains('on'))return;if(O3){O3.up
     $('#offs').onclick=()=>{$('#of3').classList.toggle('fs');setTimeout(O3.resize,30)};
     setTimeout(()=>$('#of3h').style.opacity=0,6000)}).catch(e=>{O3p=null;console.error(e);$('#of3h').textContent='3D не загрузился, проверьте интернет'})}
 // the assistant in his room of the office: the owner writes, he finds the cause, fixes, restarts and answers (tools/helper.py in the engine)
-async function helpLoad(){try{const r=await api('chat','',{fn:'eslarma-help'}),L=$('#hsl'),end=L.scrollHeight-L.scrollTop-L.clientHeight<40;
-  L.innerHTML=((r.chat||[]).map(m=>'<div class="msg '+(m.role==='user'?'u':'a')+'">'+esc(m.text)+'</div>').join('')+(r.busy?'<div class="msg a">Работаю над этим…</div>':''))||'<div class="msg a">Здравствуйте! Напишите, что не так или что исправить. Я сам найду причину, починю и расскажу, что сделал.</div>';
+async function helpLoad(){if($('#hsl .hsw'))return;try{const r=await api('chat','',{fn:'eslarma-help'}),L=$('#hsl'),end=L.scrollHeight-L.scrollTop-L.clientHeight<40;
+  L.innerHTML=((r.chat||[]).map(m=>'<div class="msg '+(m.role==='user'?'u':'a')+'">'+esc(m.text)+'</div>').join('')+(r.busy?'<div class="msg a">🔧 Чиню в фоне — напишу сюда, когда закончу.</div>':''))||'<div class="msg a">Здравствуйте! Напишите, что не так или что исправить. Я сам найду причину, починю и расскажу, что сделал.</div>';
   if(end||helpLoad.first){L.scrollTop=L.scrollHeight;helpLoad.first=0}$('#hsst').textContent=r.busy?'работает…':'на месте'}catch(e){$('#hsst').textContent='нет связи, повторю'}}
 function helpOpen(){$('#hs').hidden=false;helpLoad.first=1;helpLoad();clearInterval(helpOpen.t);helpOpen.t=setInterval(()=>{if($('#hs').hidden)return clearInterval(helpOpen.t);helpLoad()},6000)}
 function go(v){$('nav [data-v='+v+']').click()}
@@ -794,8 +794,8 @@ document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()
 document.querySelector('nav [data-v=office]').addEventListener('click',()=>setTimeout(()=>{try{ofc()}catch(x){console.error(x)}},30));
 $('#hsx').onclick=()=>{$('#hs').hidden=true};$('#hs').onclick=e=>{if(e.target.id==='hs')$('#hs').hidden=true};
 $('#hsf').onsubmit=async e=>{e.preventDefault();const t=$('#hst').value.trim();if(t.length<2)return;$('#hst').value='';const L=$('#hsl');
-  L.insertAdjacentHTML('beforeend','<div class="msg u">'+esc(t)+'</div><div class="msg a">Принял. Разбираюсь — обычно это 2–5 минут. Можно закрыть, ответ сохранится.</div>');L.scrollTop=L.scrollHeight;
-  try{await api('say',t,{fn:'eslarma-help'})}catch(_){L.insertAdjacentHTML('beforeend','<div class="msg a">Не отправилось. Проверьте интернет и отправьте ещё раз.</div>');$('#hst').value=t}};
+  L.insertAdjacentHTML('beforeend','<div class="msg u">'+esc(t)+'</div><div class="msg a hsw">Думаю…</div>');L.scrollTop=L.scrollHeight;const w=L.querySelector('.hsw:last-child');
+  try{const r=await api('say',t,{fn:'eslarma-help'});w.classList.remove('hsw');w.textContent=r.reply||'Готово.';if(r.fixing)$('#hsst').textContent='работает…'}catch(_){w.classList.remove('hsw');w.textContent='Не отправилось. Проверьте интернет и отправьте ещё раз.';$('#hst').value=t}L.scrollTop=L.scrollHeight};
 $('#me').onclick=()=>go('mode');$('#qall').onclick=()=>{const q=$('#queue'),o=q.hidden;q.hidden=!o;$('#qall').setAttribute('aria-expanded',o);$('#qall').classList.toggle('open',o)};$('#tipc').onclick=()=>{go('office');helpOpen()};
 $('#wkt').querySelectorAll('button').forEach(b=>b.onclick=()=>{RNG=+b.dataset.r;$('#wkt').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));week()});
 show();load();setInterval(()=>{if(!document.hidden)load()},60000);
