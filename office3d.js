@@ -106,7 +106,7 @@ export function mount(el, onPick) {
   let data = null;
   function update(o) {
     data = o; const A = (o && o.agents) || [];
-    desks.forEach((g, i) => { const a = A[i]; g.visible = !!a; if (!a) return; const c = new THREE.Color(COL[a.state] || COL.wait);
+    desks.forEach((g, i) => { const a = A[i]; if (!a) return; const c = new THREE.Color(COL[a.state] || COL.wait);
       g.userData.lamp.material.color = c; g.userData.ring.material.color = c; g.userData.a = a;
       g.userData.mon.redraw(a); g.userData.tag.redraw(a); });
     big.redraw(A); side.redraw(o || {});
