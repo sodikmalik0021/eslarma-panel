@@ -9,7 +9,7 @@ import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GL
 
 const COL = { ok: '#12A36F', work: '#12A36F', warn: '#E89B0C', err: '#E5484D', wait: '#9AA8A2' };
 const ST = { ok: 'Работает', work: 'Занят делом', warn: 'Нужно внимание', err: 'Не может работать', wait: 'Ждёт данных' };
-const OS = { done: ['выполнено', '#12A36F'], wait: ['в работе', '#E89B0C'], owner: ['ждёт вас', '#E5484D'] };
+const OS = { done: ['выполнено', '#12A36F'], wait: ['в работе', '#E89B0C'], doing: ['делается', '#E89B0C'], noted: ['принято', '#38A0D6'], failed: ['ошибка', '#E5484D'], owner: ['ждёт вас', '#E5484D'] };
 const FONT = 'Manrope, -apple-system, system-ui, sans-serif';
 const PHONE = Math.min(innerWidth, innerHeight) < 600;
 const BASE = new URL('./m/', import.meta.url), V = '?v=3';
@@ -17,10 +17,10 @@ const asset = (p) => new URL(p + V, BASE).href;
 
 // who sits where (order of the desks) and which person plays him
 const ORDER = ['lectures', 'zikr', 'painter', 'qa', 'captions', 'publisher', 'analyst', 'strategist', 'doctor', 'reporter'];
-const CAST = {
-  lectures: ['Male_Adult_02', 'm'], zikr: ['Female_Adult_06', 'f'], painter: ['Male_Adult_08', 'm'], qa: ['Female_Adult_02', 'f'],
-  captions: ['Female_Adult_09', 'f'], publisher: ['Male_Adult_07', 'm'], analyst: ['Male_Adult_14', 'm'], strategist: ['Male_Adult_20', 'm'],
-  doctor: ['Male_Adult_12', 'm'], reporter: ['Male_Adult_17', 'm'], director: ['Male_Adult_03', 'm'],
+const CAST = { // everyone in business clothes (owner 2026-12-07)
+  lectures: ['Business_Male_01', 'm'], zikr: ['Business_Female_02', 'f'], painter: ['Business_Male_05', 'm'], qa: ['Business_Female_01', 'f'],
+  captions: ['Business_Female_03', 'f'], publisher: ['Business_Male_02', 'm'], analyst: ['Business_Male_03', 'm'], strategist: ['Business_Male_04', 'm'],
+  doctor: ['Business_Male_06', 'm'], reporter: ['Business_Female_04', 'f'], director: ['Male_Adult_03', 'm'],
 };
 const CLIPS = { sit: 'sit_table_idle_neutral_01', think: 'sit_table_gestic_thoughtful', look: 'sit_table_idle_look_around', relax: 'sit_chair_idle_relaxed_01' };
 
@@ -36,7 +36,8 @@ const MAT = {
   wall: M(0xE6EAEE, { roughness: 0.95 }), base: M(0xD9DEE3, { roughness: 0.8 }), frame: M(0x2A2F34, { roughness: 0.4, metalness: 0.5 }),
   glass: new THREE.MeshStandardMaterial({ color: 0xCFE6EE, transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide }),
   frost: new THREE.MeshStandardMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.55, roughness: 0.6, depthWrite: false, side: THREE.DoubleSide }),
-  rug: M(0x9FB7AE, { roughness: 1 }),
+  rug: M(0x9FB7AE, { roughness: 1 }), alu: M(0xC9CDD1, { metalness: 0.7, roughness: 0.3 }), keycap: M(0xF4F5F6, { roughness: 0.45 }),
+  felt: M(0x2A2E33, { roughness: 1 }), mouse: M(0x18191B, { roughness: 0.25, metalness: 0.2 }), sky: new THREE.MeshBasicMaterial({ color: 0xDDEEFF, toneMapped: false }),
 };
 function mesh(geo, mat, x = 0, y = 0, z = 0, parent, shadow = true) {
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; parent && parent.add(m); return m;
@@ -88,6 +89,20 @@ function monitor(p, x, z, rotY, tex) { // 27" monitor, screen faces +z of p
   rb(0.74, 0.45, 0.028, MAT.bezel, 0, 1.17, 0, g, 0.012);
   const s = mesh(new THREE.PlaneGeometry(0.71, 0.42), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), 0, 1.17, 0.0145, g, false);
   return s;
+}
+function keyboard(p, x, z) { // slim aluminium keyboard with real keys
+  const g = new THREE.Group(); g.position.set(x, 0.78, z); p.add(g);
+  rb(0.44, 0.014, 0.135, MAT.alu, 0, 0.007, 0, g, 0.005);
+  const keys = new THREE.InstancedMesh(G.key ||= new THREE.BoxGeometry(0.022, 0.006, 0.02), MAT.keycap, 17 * 5), m4 = new THREE.Matrix4();
+  let n = 0; for (let r = 0; r < 5; r++) for (let c = 0; c < 17; c++) { m4.makeTranslation(-0.2 + c * 0.025, 0.016, -0.05 + r * 0.025); keys.setMatrixAt(n++, m4); }
+  g.add(keys); rb(0.13, 0.007, 0.02, MAT.keycap, -0.02, 0.016, 0.075, g, 0.003); // space bar
+  return g;
+}
+function mouse(p, x, z) { // mouse on a felt pad
+  const g = new THREE.Group(); g.position.set(x, 0.78, z); p.add(g);
+  rb(0.24, 0.004, 0.2, MAT.felt, 0, 0.002, 0, g, 0.01);
+  const m = mesh(G.mouse ||= new THREE.SphereGeometry(0.032, 20, 14), MAT.mouse, 0, 0.016, 0.01, g); m.scale.set(0.95, 0.55, 1.6);
+  return g;
 }
 function plant(p, x, z, s = 1, tall = false) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); p.add(g);
@@ -226,12 +241,13 @@ function woodTex() {
 }
 
 // ---------- the scene ----------
-export function mount(el) {
+export function mount(el, opts) {
+  const onTask = opts && typeof opts.task === 'function' ? opts.task : null;
   const scene = new THREE.Scene();
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.18;
   el.appendChild(renderer.domElement);
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
 
@@ -239,12 +255,23 @@ export function mount(el) {
   const ui = document.createElement('div'); ui.style.cssText = 'position:absolute;inset:auto 12px 12px 12px;display:none;justify-content:space-between;gap:8px;z-index:3';
   const btn = (t) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
     b.style.cssText = 'all:unset;cursor:pointer;min-height:44px;padding:0 16px;border-radius:14px;background:rgba(255,255,255,.95);box-shadow:0 6px 16px -8px rgba(16,70,50,.45);font:800 15px/44px Manrope,system-ui,sans-serif;color:#0E7A52'; ui.appendChild(b); return b; };
-  const bBack = btn('← Весь офис'), bSwap = btn('Журнал ›');
+  const bBack = btn('← Весь офис'), bTask = btn('✎ Задание'), bSwap = btn('Журнал ›');
+  // the owner writes a task on the director's computer
+  const box = document.createElement('div'); box.style.cssText = 'position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,30,22,.45);z-index:4;padding:16px';
+  box.innerHTML = '<div style="background:#fff;border-radius:22px;padding:18px;width:100%;max-width:460px;box-shadow:0 20px 40px -16px rgba(0,0,0,.4);font:600 15px Manrope,system-ui,sans-serif;color:#13211B">'
+    + '<div style="font-weight:800;font-size:18px;margin-bottom:4px">Задание директору</div><div style="color:#5B6B64;font-size:14px;margin-bottom:10px">Он сам передаст его нужному сотруднику. То, что касается Instagram, — только с вашего «да».</div>'
+    + '<textarea maxlength="400" rows="4" style="width:100%;box-sizing:border-box;border:1px solid #D5E2DC;border-radius:14px;padding:12px;font:500 16px Manrope,system-ui,sans-serif;resize:none" placeholder="Например: сделайте больше зикров про салават"></textarea>'
+    + '<div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end"><button type="button" data-x style="all:unset;cursor:pointer;min-height:44px;padding:0 16px;border-radius:14px;background:#EEF3F1;font-weight:800">Отмена</button><button type="button" data-ok style="all:unset;cursor:pointer;min-height:44px;padding:0 18px;border-radius:14px;background:#12A36F;color:#fff;font-weight:800">Отправить</button></div></div>';
+  const ta = box.querySelector('textarea');
+  box.querySelector('[data-x]').onclick = () => { box.style.display = 'none'; };
+  box.querySelector('[data-ok]').onclick = async () => { const t = ta.value.trim(); if (t.length < 3 || !onTask) return; box.querySelector('[data-ok]').textContent = '…';
+    const ok = await onTask(t); box.querySelector('[data-ok]').textContent = 'Отправить'; if (ok !== false) { ta.value = ''; box.style.display = 'none'; } };
+  bTask.onclick = () => { box.style.display = 'flex'; setTimeout(() => ta.focus(), 50); };
   const load = document.createElement('div'); load.style.cssText = 'position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(255,255,255,.92);font:700 13px Manrope,system-ui,sans-serif;color:#4E5D57;padding:8px 14px;border-radius:14px;z-index:3;pointer-events:none;white-space:nowrap';
-  load.textContent = 'Загружаю офис…'; el.append(ui, load);
+  load.textContent = 'Загружаю офис…'; el.append(ui, load, box);
 
-  const W = 18, D = 14, H = 4.4;
-  const cam = new THREE.PerspectiveCamera(35, 1, 0.05, 200); const HOME = new THREE.Vector3(14, 14, 17), HOMET = new THREE.Vector3(0, 0.9, 0);
+  const W = 14, D = 11, H = 4.2; // compact office (owner: too much empty space)
+  const cam = new THREE.PerspectiveCamera(35, 1, 0.05, 200); const HOME = new THREE.Vector3(11, 11.5, 13.5), HOMET = new THREE.Vector3(0, 0.9, 0);
   cam.position.copy(HOME);
   const ctl = new OrbitControls(cam, renderer.domElement);
   Object.assign(ctl, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 5, maxDistance: 40, maxPolarAngle: 1.45, minPolarAngle: 0.2, autoRotate: true, autoRotateSpeed: 0.5, rotateSpeed: 0.7, zoomSpeed: 0.9 });
@@ -252,7 +279,8 @@ export function mount(el) {
   const stopAuto = () => { ctl.autoRotate = false; };
   renderer.domElement.addEventListener('pointerdown', stopAuto);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xcfd8de, 0.9));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d2c8, 1.35));
+  const fill = new THREE.DirectionalLight(0xfff4e8, 0.9); fill.position.set(-8, 7, 12); scene.add(fill); // soft light on faces
   const sun = new THREE.DirectionalLight(0xffffff, 2.0); sun.position.set(7, 15, 9); sun.castShadow = true;
   sun.shadow.mapSize.set(PHONE ? 1024 : 2048, PHONE ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 45 });
   sun.shadow.radius = 5; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun);
@@ -283,23 +311,27 @@ export function mount(el) {
   };
   const bNow = canvasTex(2048, 1024, boardNow), bViews = canvasTex(1024, 576, boardViews), bTeam = canvasTex(1024, 576, boardTeam);
   const bToday = canvasTex(1360, 860, boardToday), bNotes = canvasTex(1100, 800, boardNotes), bOrd = canvasTex(1200, 1000, boardOrders);
-  tv(back, 6.4, 3.2, 1.4, 2.45, bNow.tex);
-  tv(back, 2.9, 1.53, 6.7, 3.25, bViews.tex);
-  tv(back, 2.9, 1.53, 6.7, 1.62, bTeam.tex);
-  tv(left, 4.0, 2.53, -2.4, 2.5, bToday.tex);       // over the tea table
-  tv(front, 3.6, 2.62, -2.4, 2.45, bNotes.tex);     // world x = 2.4
-  tv(left, 2.6, 2.17, 4.9, 2.35, bOrd.tex);         // inside the director's cabinet
+  tv(back, 5.0, 2.5, 1.5, 2.55, bNow.tex);
+  tv(back, 2.3, 1.21, 5.45, 3.1, bViews.tex);
+  tv(back, 2.3, 1.21, 5.45, 1.75, bTeam.tex);
+  tv(left, 3.2, 2.02, -0.6, 2.4, bToday.tex);       // over the meeting table (world z 0.6)
+  tv(front, 3.0, 2.18, -2.2, 2.4, bNotes.tex);      // world x = 2.2
+  tv(left, 2.1, 1.75, 3.65, 2.35, bOrd.tex);        // inside the director's cabinet
   const art = (p, x, y, w, h, colors) => {
     const c = canvasTex(400, 600, (g) => { g.fillStyle = '#F6F1EA'; g.fillRect(0, 0, 400, 600);
       colors.forEach((cl, i) => { g.fillStyle = cl; g.beginPath(); g.ellipse(120 + i * 70, 180 + (i % 2) * 200, 150 - i * 20, 210 - i * 30, i * 0.6, 0, 7); g.fill(); }); });
     c.redraw(); rb(w + 0.08, h + 0.08, 0.05, MAT.black, x, y, 0.04, p, 0.01); mesh(new THREE.PlaneGeometry(w, h), M(0xffffff, { map: c.tex }), x, y, 0.068, p, false);
   };
-  art(right, -4.2, 2.3, 1.3, 1.9, ['#12A36F', '#2E3F4A', '#F2B33D']);
-  art(right, -1.6, 2.3, 1.3, 1.9, ['#7FA9C9', '#E8742A', '#13211B']);
-  art(front, 5.2, 2.4, 1.2, 1.7, ['#E8742A', '#F2B33D', '#1F2A30']);
+  art(front, 4.0, 2.5, 1.1, 1.5, ['#E8742A', '#F2B33D', '#1F2A30']);
+  // windows with daylight on the right wall
+  const sky = canvasTex(256, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9CC9F0'); gr.addColorStop(0.55, '#DCEEFF'); gr.addColorStop(0.56, '#B9C7C4'); gr.addColorStop(1, '#8FA29C'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(120,140,150,.55)'; for (let i = 0; i < 7; i++) g.fillRect(i * 38, h * 0.38 + (i % 3) * 22, 30, h * 0.2); }); sky.redraw();
+  for (const x of [-3.9, -1.3, 1.3]) { rb(1.9, 2.5, 0.06, MAT.frame, x, 2.05, 0.03, right, 0.01);
+    mesh(new THREE.PlaneGeometry(1.8, 2.4), new THREE.MeshBasicMaterial({ map: sky.tex, toneMapped: false }), x, 2.05, 0.065, right, false);
+    rb(0.04, 2.4, 0.03, MAT.frame, x, 2.05, 0.08, right, 0.005); rb(1.8, 0.04, 0.03, MAT.frame, x, 1.6, 0.08, right, 0.005); }
 
-  // the director's glass cabinet: back-left corner x -9..-4.2, z -7..-2.6
-  const CX = -4.2, CZ = -2.6;
+  // the director's glass cabinet: back-left corner x -7..-3.2, z -5.5..-1.8
+  const CX = -3.2, CZ = -1.8;
   const glassWall = (x1, z1, x2, z2, gap) => { // glass from (x1,z1) to (x2,z2); gap = door width at the end
     const len = Math.hypot(x2 - x1, z2 - z1) - (gap || 0), ang = Math.atan2(z2 - z1, x2 - x1);
     const g = new THREE.Group(); g.position.set(x1, 0, z1); g.rotation.y = -ang; scene.add(g);
@@ -313,14 +345,14 @@ export function mount(el) {
   rb(CX + W / 2 - 0.3, 0.012, CZ + D / 2 - 0.3, MAT.rug, (CX - W / 2) / 2, 0.012, (CZ - D / 2) / 2, scene, 0.005).castShadow = false;
   const doorSign = canvasTex(600, 140, (g, w, h) => { rr(g, 0, 10, w, 120, 30); g.fillStyle = '#10202A'; g.fill(); g.fillStyle = '#F2B33D'; g.font = `800 64px ${FONT}`; g.textAlign = 'center'; g.fillText('ДИРЕКТОР', w / 2, 94); });
   doorSign.redraw();
-  const sign = mesh(new THREE.PlaneGeometry(1.2, 0.28), new THREE.MeshBasicMaterial({ map: doorSign.tex, transparent: true, toneMapped: false, side: THREE.DoubleSide }), -6.8, 2.3, CZ + 0.01, scene, false);
+  const sign = mesh(new THREE.PlaneGeometry(1.2, 0.28), new THREE.MeshBasicMaterial({ map: doorSign.tex, transparent: true, toneMapped: false, side: THREE.DoubleSide }), -5.4, 2.3, CZ + 0.01, scene, false);
   sign.material.side = THREE.DoubleSide;
 
   plant(scene, -W / 2 + 0.6, D / 2 - 0.6, 1.2, true); plant(scene, W / 2 - 0.6, -D / 2 + 0.6, 1.2, true);
   plant(scene, W / 2 - 0.6, D / 2 - 0.6, 1.25, true); plant(scene, CX + 0.6, -D / 2 + 0.6, 1.0, true); plant(scene, -W / 2 + 0.6, CZ - 0.6, 1.0, true);
 
   // ---------- 10 worker desks: 5 pods of 2, back to back ----------
-  const PODS = [[-1.6, -3.7], [2.4, -3.7], [6.4, -3.7], [0.4, 1.3], [4.4, 1.3]];
+  const PODS = [[-1.2, -3.1], [2.2, -3.1], [5.4, -3.1], [0.5, 1.7], [3.9, 1.7]];
   const seats = []; // every agent: {id, g (desk group or cabinet), screens:[now, log], tex, tag, lamp, halo, hits:[], person}
   const picks = [];
   const lampMat = () => new THREE.MeshBasicMaterial({ color: 0x9AA8A2 });
@@ -337,7 +369,7 @@ export function mount(el) {
     desk(g);
     const s = { id, g, chair: chair(g, 0.7), now: canvasTex(800, 473, screenNow), log: canvasTex(800, 473, screenLog) };
     s.screens = [monitor(g, -0.37, -0.18, 0.1, s.now.tex), monitor(g, 0.37, -0.18, -0.1, s.log.tex)];
-    rb(0.44, 0.02, 0.14, MAT.key, -0.02, 0.79, 0.2, g, 0.008); rb(0.06, 0.025, 0.1, MAT.key, 0.33, 0.79, 0.22, g, 0.02);
+    keyboard(g, -0.06, 0.2); mouse(g, 0.3, 0.2);
     if (i % 3 === 0) mesh(G.mug ||= new THREE.CylinderGeometry(0.04, 0.035, 0.1, 14), M(0xFFFFFF), -0.66, 0.83, 0.15, g);
     if (i % 4 === 1) { const pl = plant(g, -0.66, -0.25, 0.3); pl.position.y = 0.78; }
     seatUI(s, g, 0, 1.95, 0.7);
@@ -348,12 +380,21 @@ export function mount(el) {
   for (const [px, pz] of PODS) rb(1.6, 0.38, 0.03, M(0xDDE5E1, { roughness: 0.9 }), px, 0.97, pz, scene, 0.01);
 
   // the director's desk (real model loaded below) with his own monitors and a tall chair
-  const dg = new THREE.Group(); dg.position.set(-6.6, 0, -5.2); dg.rotation.y = Math.PI; scene.add(dg); // his +z looks at the back wall: he sits at local +z, faces the office
+  const dg = new THREE.Group(); dg.position.set(-5.1, 0, -4.15); dg.rotation.y = Math.PI; scene.add(dg); // his +z looks at the back wall: he sits at local +z, faces the office
   const dir = { id: 'director', g: dg, now: canvasTex(800, 473, screenNow), log: canvasTex(800, 473, screenLog) };
   dir.screens = [monitor(dg, -0.4, -0.12, 0.12, dir.now.tex), monitor(dg, 0.4, -0.12, -0.12, dir.log.tex)];
+  keyboard(dg, -0.06, 0.42); mouse(dg, 0.3, 0.42);
   dir.chair = chair(dg, 0.85, true); seatUI(dir, dg, 0, 2.0, 0.85); addHit(dir, dg, 2.2, 2.6, 2.4, 0, 1.3, 0.4);
   dir.deskSpot = { parent: dg, pos: new THREE.Vector3(0, 0, 0.78), rot: Math.PI };
   seats.push(dir);
+
+  // round meeting table with office chairs (no living-room armchairs)
+  { const t = new THREE.Group(); t.position.set(-5.0, 0, 0.6); scene.add(t);
+    mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.035, 48), MAT.white, 0, 0.735, 0, t);
+    mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 16), MAT.chrome, 0, 0.37, 0, t);
+    mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.03, 32), MAT.chrome, 0, 0.015, 0, t);
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, c = chair(scene, 0, true); c.position.set(-5.0 + Math.sin(a) * 0.95, 0, 0.6 + Math.cos(a) * 0.95); c.rotation.y = a; } }
+  for (const x of [-5.6, -4.6]) { const c = chair(scene, 0, true); c.position.set(x, 0, -2.75); } // visitors in front of the director
 
   // ---------- real models: furniture, then people ----------
   const loader = new GLTFLoader(); let nDone = 0, nAll = 0;
@@ -364,23 +405,19 @@ export function mount(el) {
   const relaxSpots = [];
   const furn = [
     place('metal_office_desk', 0, 0, 0, dg), // his desk is 2 x 0.95, the monitors stand on it
-    place('drawer_cabinet', -8.2, -6.7, 0), place('wooden_display_shelves_01', -8.75, -4.4, 0),
-    place('ArmChair_01', -7.2, -3.6, Math.PI), place('ArmChair_01', -5.9, -3.6, Math.PI),
-    // tea / interview corner at the left wall
-    place('coffee_table_round_01', -6.4, 2.0, 0, scene, 0, 0.8).then((t) => place('tea_set_01', -6.4, 2.0, 0.4, scene, 0.49 * 0.8)),
-    place('ArmChair_01', -6.4, 3.3, Math.PI), place('ArmChair_01', -6.4, 0.7, 0), place('ArmChair_01', -7.7, 2.0, Math.PI / 2),
+    place('drawer_cabinet', -6.3, -5.22, 0), place('wooden_display_shelves_01', -6.75, -2.9, 0),
+    // tea / interview table at the left wall: tea set on top, 4 office chairs
+    place('tea_set_01', -5.0, 0.6, 0.4, scene, 0.755),
     // coffee machine on its cart
-    place('CoffeeCart_01', -8.45, 5.4, Math.PI / 2),
-    // 2 relax (massage) chairs at the front wall, facing the room
-    place('mid_century_lounge_chair', -4.6, 6.1, Math.PI).then((o) => relaxSpots.push({ o, x: -4.6, z: 6.1 })),
-    place('mid_century_lounge_chair', -2.9, 6.1, Math.PI).then((o) => relaxSpots.push({ o, x: -2.9, z: 6.1 })),
-    place('potted_plant_04', -3.75, 6.6, 0, scene, 0, 2.2),
+    place('CoffeeCart_01', -6.45, 3.3, Math.PI / 2),
+    // 2 massage chairs at the front wall, facing the room
+    ...[-4.4, -2.7].map((x) => place('massage_chair', x, 4.55, Math.PI).then((o) => { const pv = new THREE.Group(); pv.position.set(x, 0, 4.55); pv.rotation.y = Math.PI; scene.add(pv); relaxSpots.push({ o, pv, x, z: 4.55 }); })),
+    place('potted_plant_04', -3.55, 5.0, 0, scene, 0, 2.2),
     // file shelves at the right wall
-    place('drawer_cabinet', 8.72, 3.5, -Math.PI / 2), place('drawer_cabinet', 8.72, 4.7, -Math.PI / 2),
-    place('wooden_display_shelves_01', 8.7, 5.95, 0),
-    place('binder_notebook', 8.7, 3.4, -Math.PI / 2, scene, 1.885), place('binder_notebook', 8.7, 4.8, -Math.PI / 2 + 0.3, scene, 1.885),
-    place('Sofa_01', 6.0, 6.4, Math.PI), place('Sofa_01', 3.9, 6.4, Math.PI),
-    place('wall_clock', -6.0, 0.03, 0, front, 3.3),
+    place('drawer_cabinet', 6.72, 2.9, -Math.PI / 2), place('drawer_cabinet', 6.72, 4.05, -Math.PI / 2),
+    place('wooden_display_shelves_01', 6.75, 5.0, 0),
+    place('binder_notebook', 6.7, 2.8, -Math.PI / 2, scene, 1.885), place('binder_notebook', 6.7, 4.15, -Math.PI / 2 + 0.3, scene, 1.885),
+    place('wall_clock', 5.5, 0.03, 0, front, 3.2),
   ];
 
   // people
@@ -391,12 +428,14 @@ export function mount(el) {
     const [file, sex] = CAST[s.id];
     const g = await get('people/' + file + '.glb'), root = g.scene, names = new Set();
     root.traverse((o) => { names.add(o.name); if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
-      for (const m of [].concat(o.material)) { m.envMapIntensity = 0.7; m.roughness = Math.max(0.6, m.roughness);
+      for (const m of [].concat(o.material)) { m.envMapIntensity = 1.0; m.metalness = 0; m.roughness = Math.min(0.75, Math.max(0.55, m.roughness));
         if (/opacity/i.test(m.name)) { m.alphaTest = 0.5; m.transparent = false; m.side = THREE.DoubleSide; } } } });
     const mixer = new THREE.AnimationMixer(root), acts = {};
     await Promise.all(Object.entries(CLIPS).map(async ([k, n]) => { acts[k] = mixer.clipAction(fit(await clip(sex + '_' + n), names)); }));
     acts.look.setLoop(THREE.LoopOnce, 1); acts.look.clampWhenFinished = true;
-    const P = { root, mixer, acts, cur: null, base: 'sit', hands: [root.getObjectByName('Bip01_L_Hand'), root.getObjectByName('Bip01_R_Hand')],
+    const B = (n) => root.getObjectByName('Bip01_' + n);
+    const P = { root, mixer, acts, cur: null, base: 'sit', hands: [B('L_Hand'), B('R_Hand')],
+      arms: [[B('L_UpperArm'), B('L_Forearm'), B('L_Hand')], [B('R_UpperArm'), B('R_Forearm'), B('R_Hand')]], head: B('Head'), mouseAt: Math.random() < 0.5,
       fingers: ['L', 'R'].map((sd) => ['0', '1', '2', '3', '4'].map((f) => root.getObjectByName(`Bip01_${sd}_Finger${f}1`)).filter(Boolean)),
       next: 8 + Math.random() * 30, spot: null };
     P.play = (k) => { const a = acts[k]; if (P.cur === a) return; a.reset().setEffectiveWeight(1).fadeIn(0.6).play(); if (P.cur) P.cur.fadeOut(0.6); P.cur = a; };
@@ -410,9 +449,9 @@ export function mount(el) {
     let spot = null;
     if (wantRelax) { spot = relaxSpots.find((r) => r.who === s.id) || relaxSpots.find((r) => !r.who); if (spot) spot.who = s.id; }
     relaxSpots.forEach((r) => { if (r.who === s.id && r !== spot) r.who = null; });
-    if (spot) { scene.add(P.root); P.root.position.set(spot.x, 0, spot.z + 0.05); P.root.rotation.y = Math.PI; P.base = 'relax'; }
-    else { const d = s.deskSpot; d.parent.add(P.root); P.root.position.copy(d.pos); P.root.rotation.y = d.rot;
-      P.base = a.state === 'warn' || a.state === 'err' ? 'think' : 'sit'; }
+    if (spot) { spot.pv.add(P.root); P.root.position.set(0, 0.0, -0.02); P.root.rotation.set(-0.38, 0, 0); P.base = 'relax'; }
+    else { const d = s.deskSpot; d.parent.add(P.root); P.root.position.copy(d.pos); P.root.rotation.set(0, d.rot, 0);
+      P.base = a.state === 'err' && s.id !== 'director' ? 'think' : 'sit'; }
     if (P.spot !== (spot || 'desk')) { P.spot = spot || 'desk'; shadowsDirty = true; }
     P.play(P.base);
   }
@@ -433,7 +472,9 @@ export function mount(el) {
       s.lamp.material.color = c; s.halo.material.color = c;
       s.now.redraw(a); s.log.redraw(a); s.tag.redraw(a); seatPerson(s);
     });
-    const named = (dd && dd.orders || []).map((x) => ({ ...x, to_name: (by[x.to] || {}).name }));
+    const tasks = ((dd && dd.tasks) || []).map((t) => ({ at: t.at, to: t.to, to_name: t.to === 'owner' ? 'вам' : t.to_name || (by[t.to] || {}).name, text: 'Ваше задание: ' + t.text, status: t.status }));
+    const named = tasks.concat((dd && dd.orders || []).map((x) => ({ ...x, to_name: (by[x.to] || {}).name }))).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    if (dd) { const ds = seats.find((x) => x.id === 'director'); ds.log.redraw({ ...dd, log: named.slice(0, 7).map((x) => ({ at: x.at, text: (x.to_name ? x.to_name + ': ' : '') + x.text + ' — ' + ((OS[x.status] || OS.wait)[0]) })) }); }
     bNow.redraw(A); bToday.redraw(lastO || {}); bViews.redraw(lastD); bTeam.redraw(A); bNotes.redraw(A); bOrd.redraw(dd ? { ...dd, orders: named } : null);
   }
   update(null, null);
@@ -454,10 +495,10 @@ export function mount(el) {
   function open(s) {
     stopAuto(); marks(false, s); focus = { s, k: cam.aspect > 1.15 ? 2 : 0 };
     Object.assign(ctl, { minDistance: 0.3, maxDistance: 8 }); view(s, focus.k);
-    ui.style.display = 'flex'; bSwap.style.display = focus.k === 2 ? 'none' : ''; bSwap.textContent = 'Журнал ›';
+    ui.style.display = 'flex'; bSwap.style.display = focus.k === 2 ? 'none' : ''; bSwap.textContent = 'Журнал ›'; bTask.style.display = s.id === 'director' && onTask ? '' : 'none';
     const h = el.querySelector('.of3h'); if (h) h.style.opacity = 0;
   }
-  function close() { marks(true); focus = null; ui.style.display = 'none'; Object.assign(ctl, { minDistance: 5, maxDistance: 40 }); flyTo(HOME.clone(), HOMET.clone(), 1.2); }
+  function close() { box.style.display = 'none'; marks(true); focus = null; ui.style.display = 'none'; Object.assign(ctl, { minDistance: 5, maxDistance: 40 }); flyTo(HOME.clone(), HOMET.clone(), 1.2); }
   bBack.onclick = close;
   bSwap.onclick = () => { if (!focus) return; focus.k = focus.k ? 0 : 1; bSwap.textContent = focus.k ? '‹ Сейчас' : 'Журнал ›'; view(focus.s, focus.k); };
 
@@ -474,6 +515,37 @@ export function mount(el) {
   new ResizeObserver(size).observe(el); size();
   const wp = new THREE.Vector3(), tmp = new THREE.Vector3(); let lastR = 0;
   setTimeout(() => { ctl.autoRotate = false; }, 25000);
+  // ---------- real work: both hands on the keyboard, the right one goes to the mouse now and then ----------
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _p = new THREE.Vector3();
+  const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _pq = new THREE.Quaternion();
+  function aim(bone, from, to) { // turn a bone in world space so that direction "from" becomes "to"
+    _q.setFromUnitVectors(from, to); bone.getWorldQuaternion(_q2); _q2.premultiply(_q);
+    bone.parent.getWorldQuaternion(_pq); bone.quaternion.copy(_pq.invert().multiply(_q2)); bone.updateMatrixWorld(true);
+  }
+  function ik([up, fo, ha], T, pole) { // two-bone arm: the hand reaches T, the elbow bends towards the pole
+    up.getWorldPosition(_a); fo.getWorldPosition(_b); ha.getWorldPosition(_c);
+    const l1 = _a.distanceTo(_b), l2 = _b.distanceTo(_c), d = Math.min(l1 + l2 - 0.002, Math.max(0.05, _a.distanceTo(T)));
+    const dir = _d.copy(T).sub(_a).normalize(), x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+    const pv = _p.copy(pole).sub(_a); pv.addScaledVector(dir, -pv.dot(dir)).normalize();
+    const E = _e.copy(_a).addScaledVector(dir, x).addScaledVector(pv, h);
+    aim(up, _b.sub(_a).normalize(), E.sub(_a).normalize());
+    fo.getWorldPosition(_b); ha.getWorldPosition(_c);
+    aim(fo, _c.sub(_b).normalize(), _d.copy(T).sub(_b).normalize());
+  }
+  const KEYS = [new THREE.Vector3(-0.17, 0.815, 0.24), new THREE.Vector3(0.04, 0.815, 0.24)], MOUSE = new THREE.Vector3(0.3, 0.82, 0.24);
+  const tL = new THREE.Vector3(), tR = new THREE.Vector3(), pole = new THREE.Vector3();
+  function work(P, s, T, i) {
+    P.root.updateMatrixWorld(true);
+    if (Math.sin(T * 0.21 + i * 2.1) > 0.55 !== P.mouseAt) P.mouseAt = !P.mouseAt;
+    const g = s.g, kz = s.deskSpot.pos.z - 0.36, tap = (k) => 0.012 * Math.max(0, Math.sin(T * (11 + k * 3) + i * 1.7 + k));
+    tL.copy(KEYS[0]).add(_c.set(0.02 * Math.sin(T * 1.3 + i), tap(0), kz - 0.24)); g.localToWorld(tL);
+    if (P.mouseAt) tR.copy(MOUSE).add(_c.set(0.01 * Math.sin(T * 0.9 + i), 0, kz - 0.24 + 0.01 * Math.cos(T * 0.7 + i))); else tR.copy(KEYS[1]).add(_c.set(0.02 * Math.sin(T * 1.1 + i), tap(1), kz - 0.24));
+    g.localToWorld(tR);
+    // elbows out and down: pole in the person's own space (he faces his +z)
+    ik(P.arms[0], tL, P.root.localToWorld(pole.set(0.55, 0.5, -0.25)));
+    ik(P.arms[1], tR, P.root.localToWorld(pole.set(-0.55, 0.5, -0.25)));
+    P.fingers.forEach((fs, j) => fs.forEach((f, n) => f.rotateZ(0.3 * Math.max(0, Math.sin(T * 15 + n * 1.3 + j * 2 + i)))));
+  }
   const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
   function frame() {
     requestAnimationFrame(frame);
@@ -490,11 +562,7 @@ export function mount(el) {
       if (s.a) { s.halo.lookAt(cam.position); s.halo.scale.setScalar(1 + 0.3 * (0.5 + 0.5 * Math.sin(T * 3 + i))); }
       const P = s.person; if (!P) return;
       P.mixer.update(dt);
-      if (P.base === 'sit' && P.cur === P.acts.sit) { // typing: hands and fingers tap the keyboard
-        P.hands.forEach((hd, j) => { if (hd) hd.rotateZ(0.09 * Math.max(0, Math.sin(T * (13 + j * 3) + i * 1.7))); });
-        P.fingers.forEach((fs, j) => fs.forEach((f, n) => f.rotateZ(0.35 * Math.max(0, Math.sin(T * 17 + n * 1.3 + j * 2 + i)))));
-        if ((P.next -= dt) < 0) { P.next = 25 + Math.random() * 40; P.play('look'); }
-      }
+      if (P.base === 'sit' && P.cur === P.acts.sit && P.root.visible && P.arms[0][0]) work(P, s, T, i);
     });
     if (shadowsDirty) { renderer.shadowMap.needsUpdate = true; shadowsDirty = false; }
     renderer.render(scene, cam);

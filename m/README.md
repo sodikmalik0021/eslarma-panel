@@ -2,3 +2,4 @@
 
 - `people/` and `anim/` — Microsoft Rocketbox avatars and animations (MIT licence, see `LICENSE-Rocketbox.txt`), https://github.com/microsoft/Microsoft-Rocketbox. Converted to GLB with smaller textures.
 - `furn/` — furniture from Poly Haven (CC0, public domain), https://polyhaven.com/models. Converted to GLB with 512 px textures.
+- `furn/massage_chair.glb` — made for this project in Blender (no outside model).

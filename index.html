@@ -323,7 +323,7 @@ nav button[data-v=office].on .fab{transform:translateY(-18px) scale(1.05)}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
 </head>
-<body data-build="1796631825">
+<body data-build="1796638435">
 <script>/* safety net: even if the main code fails, the phone picks up a fixed version by itself */
 (function(){var b=document.body.dataset.build;function chk(){fetch('index.html?'+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/data-build="(\d+)"/);if(m&&+m[1]>+b&&!sessionStorage['up'+m[1]]){sessionStorage['up'+m[1]]=1;location.replace(location.pathname+'?'+Date.now())}}).catch(function(){})}chk();setInterval(chk,120000)})();</script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -761,7 +761,7 @@ function ofc(){const o=D&&D.office;if(!o){$('#ofg').innerHTML='<div class="empty
 let O3=null,O3p=null;
 const agInfo=a=>{const[st,c]=AGS[a.state]||AGS.wait;return '<div class="ag" style="--c:'+c+';box-shadow:none;padding:0"><div class="agt"><span class="agi"><svg class="i"><use href="#i-'+(AGI[a.id]||'spark')+'"/></svg></span><span class="agn"><b>'+esc(a.name)+'</b><span>'+esc(a.role)+'</span></span></div><div style="display:flex;justify-content:space-between;align-items:center"><span class="ags">'+st+'</span><span class="aga">'+(a.at?esc(ago(a.at)):'')+'</span></div>'+(a.line?'<div class="agl">'+esc(a.line)+'</div>':'')+'</div>'};
 function of3d(o){if(!$('#v-office').classList.contains('on'))return;if(O3){O3.update(o,D);return}if(O3p)return;
-  O3p=import('./office3d.js?b='+document.body.dataset.build).then(m=>{O3=m.mount($('#of3'),a=>pop(a.name,agInfo(a)));if(D&&D.office)O3.update(D.office,D);
+  O3p=import('./office3d.js?b='+document.body.dataset.build).then(m=>{O3=m.mount($('#of3'),{task:t=>send('task',t,'Задание отправлено директору. Он раздаст его за пару минут.')});if(D&&D.office)O3.update(D.office,D);
     $('#ofin').onclick=()=>O3.zoom(.8);$('#ofout').onclick=()=>O3.zoom(1.25);
     $('#offs').onclick=()=>{$('#of3').classList.toggle('fs');setTimeout(O3.resize,30)};
     setTimeout(()=>$('#of3h').style.opacity=0,6000)}).catch(e=>{O3p=null;console.error(e);$('#of3h').textContent='3D не загрузился, проверьте интернет'})}
