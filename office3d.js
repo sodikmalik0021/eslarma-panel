@@ -366,7 +366,7 @@ export function mount(el, opts) {
   const onTask = opts && typeof opts.task === 'function' ? opts.task : null, onChat = opts && typeof opts.chat === 'function' ? opts.chat : null;
   const scene = new THREE.Scene();
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(PHONE ? 1.6 : 2, devicePixelRatio));
+  renderer.setPixelRatio(Math.min(PHONE ? 1.25 : 2, devicePixelRatio)); // phones: less GPU memory, otherwise iOS drops the 3D after loading the people
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.18;
   el.appendChild(renderer.domElement);
@@ -417,7 +417,7 @@ export function mount(el, opts) {
   scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d2c8, 1.35));
   const fill = new THREE.DirectionalLight(0xfff4e8, 0.9); fill.position.set(-8, 7, 12); scene.add(fill); // soft light on faces
   const sun = new THREE.DirectionalLight(0xffffff, 2.0); sun.position.set(7, 15, 9); sun.castShadow = true;
-  sun.shadow.mapSize.set(PHONE ? 1024 : 2048, PHONE ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 14, bottom: -14, near: 1, far: 50 });
+  sun.shadow.mapSize.set(PHONE ? 512 : 2048, PHONE ? 512 : 2048); Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 14, bottom: -14, near: 1, far: 50 });
   sun.shadow.radius = 5; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun);
 
   rb(W + 0.7, 0.5, D + 0.7, MAT.base, 0, -0.25, 0, scene, 0.08);
@@ -721,9 +721,12 @@ export function mount(el, opts) {
     const s = c[Math.floor(Math.random() * c.length)]; if (s) walkTo(s.person, s, COFFEE);
   }
   let shadowsDirty = true, walkShadow = false, lastShadow = 0;
-  Promise.all(furn).catch((e) => console.warn('office furniture', e))
-    .then(() => { shadowsDirty = true; return Promise.all(seats.map((s) => person(s).catch((e) => console.warn('office person', s.id, e)))); })
-    .then(() => { shadowsDirty = true; load.style.display = 'none'; });
+  // show what went wrong on the screen (the owner uses a phone, there is no console there)
+  const errs = []; const oops = (what, e) => { console.warn('office', what, e); errs.push(what + ': ' + String((e && e.message) || e).slice(0, 80)); load.style.display = 'block'; load.style.whiteSpace = 'normal'; load.style.maxWidth = '90%'; load.textContent = '⚠️ ' + errs.slice(-2).join(' · '); };
+  renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); load.style.display = 'block'; load.style.whiteSpace = 'normal'; load.textContent = '⚠️ Телефону не хватило памяти для 3D. Закройте другие приложения и откройте офис снова.'; });
+  Promise.all(furn).catch((e) => oops('мебель', e))
+    .then(() => { shadowsDirty = true; return Promise.all(seats.map((s) => person(s).catch((e) => oops('сотрудник ' + s.id, e)))); })
+    .then(() => { shadowsDirty = true; if (!errs.length) load.style.display = 'none'; });
 
   // ---------- live data ----------
   let lastO = null, lastD = null;
