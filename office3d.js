@@ -550,7 +550,7 @@ export function mount(el, opts) {
     s.lamp = mesh(G.lamp ||= new THREE.SphereGeometry(0.09, 16, 12), lampMat(), x, y, z, parent, false);
     s.halo = mesh(G.halo ||= new THREE.RingGeometry(0.12, 0.16, 28), new THREE.MeshBasicMaterial({ color: 0x9AA8A2, transparent: true, opacity: 0.45, side: THREE.DoubleSide }), x, y, z, parent, false);
     s.tag = canvasTex(560, 140, nameTag);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: s.tag.tex, depthTest: false, transparent: true })); sp.scale.set(1.05, 0.26, 1); sp.position.set(x, y + 0.3, z); sp.renderOrder = 5; parent.add(sp); s.sprite = sp;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: s.tag.tex, depthTest: true, transparent: true, sizeAttenuation: false })); sp.scale.set(0.12, 0.03, 1); // same small size on the screen near or far, hidden behind walls sp.position.set(x, y + 0.3, z); sp.renderOrder = 5; parent.add(sp); s.sprite = sp;
   }
   function addHit(s, parent, w, h, d, x, y, z) { const m = mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }), x, y, z, parent, false); m.userData.s = s; picks.push(m); return m; }
   ORDER.forEach((id, i) => {
@@ -808,7 +808,8 @@ export function mount(el, opts) {
     const dist = Math.max(h / 2 / Math.tan(vf / 2), w / 2 / Math.tan(hf / 2)) * 1.08;
     flyTo(c.clone().addScaledVector(nrm, dist).add(new THREE.Vector3(0, 0.04, 0)), c);
   }
-  const marks = (on, who) => { seats.forEach((x) => { x.sprite.visible = x.lamp.visible = x.halo.visible = on; if (x.person) x.person.root.visible = on || x !== who; x.chair.visible = on || x !== who; }); if (me) me.root.visible = on; meButtons && meButtons(); }; // in a close-up the camera sits in his place
+  let marksOn = true; const sp0 = new THREE.Vector3();
+  const marks = (on, who) => { marksOn = on; seats.forEach((x) => { x.sprite.visible = x.lamp.visible = x.halo.visible = on; if (x.person) x.person.root.visible = on || x !== who; x.chair.visible = on || x !== who; }); if (me) me.root.visible = on; meButtons && meButtons(); }; // in a close-up the camera sits in his place
   const PR = Math.min(PHONE ? 1.25 : 2, devicePixelRatio);
   const sharp = (s, on) => { if (!s || !s.now) return; s.now.setK(on ? 3 : SK); s.log.setK(on ? 2.6 : SK); renderer.setPixelRatio(on ? Math.min(2, devicePixelRatio) : PR); };
   function open(s) {
@@ -1006,6 +1007,7 @@ export function mount(el, opts) {
       if (low !== !!g.userData.low) { g.userData.low = low; g.scale.y = low ? 0.28 : 1; g.userData.signs.forEach((m) => { m.visible = !low; }); shadowsDirty = true; } } // a wall between the camera and a room drops low
     const T = now / 1000;
     seats.forEach((s, i) => {
+      { s.sprite.getWorldPosition(sp0); const d = sp0.distanceTo(cam.position), v = marksOn && d > 3.2; s.sprite.visible = s.lamp.visible = s.halo.visible = v; } // no giant labels right in front of the camera
       if (s.a) { s.halo.lookAt(cam.position); s.halo.scale.setScalar(1 + 0.3 * (0.5 + 0.5 * Math.sin(T * 3 + i))); }
       const P = s.person; if (!P) return;
       P.mixer.update(dt);
