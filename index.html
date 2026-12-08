@@ -329,10 +329,49 @@ nav button[data-v=office].on .fab{transform:translateY(-18px) scale(1.05)}
 .hsf{display:flex;gap:8px;align-items:flex-end}
 .hsf textarea{flex:1;font:inherit;font-size:16px;border-radius:14px;border:1px solid var(--line2);background:var(--surface2);color:var(--text);padding:10px 12px;resize:none}
 .hsb{all:unset;cursor:pointer;min-height:44px;padding:0 16px;border-radius:14px;background:#12805A;color:#fff;font-weight:800}
+
+/* ===== eslarma v2 (owner 2026-12-08: the white+green look got boring) =====
+   The logo's colours instead of a generic app green: deep mihrab green and crescent gold on warm ivory.
+   One signature shape: the mihrab arch (overview hero, logo, number badges). Everything else stays quiet. */
+:root,[data-theme=light]{--bg:#F5F2E9;--surface:#FFFFFF;--surface2:#EEF0E8;--line:rgba(14,58,43,.09);--line2:rgba(14,58,43,.16);
+  --text:#10241D;--muted:#6A7A72;--muted2:#3F5049;--green:#155C45;--green2:#0E4A37;--soft:#E6EFE9;--gold:#B0832F;--goldsoft:#F3E8CF;
+  --grad:linear-gradient(165deg,#0E4A37 0%,#155C45 60%,#1D6E53 100%);--ok:#12805C;--bad:#C2410C;--warn:#9A6B12;--blue:#155C45;
+  --r:22px;--nav:rgba(245,242,233,.94);--shadow:0 1px 2px rgba(14,58,43,.06),0 12px 26px -16px rgba(14,58,43,.28)}
+html,body{background:var(--bg)!important}
+header{background:rgba(245,242,233,.94)!important}
+h2{font-size:30px;letter-spacing:-.025em}
+h3{color:var(--muted2)!important}
+.logo{background:var(--grad)!important;color:var(--gold)!important;border-radius:19px 19px 9px 9px!important;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2)!important}
+/* overview hero = a mihrab: green arch, gold crescent, the day's numbers inside */
+.hero{background:var(--grad)!important;color:#fff!important;border-radius:999px 999px var(--r) var(--r)/150px 150px var(--r) var(--r)!important;padding:62px 22px 22px!important;text-align:center;box-shadow:0 18px 40px -22px rgba(14,58,43,.75)!important}
+.hero::after{display:block!important;content:"";position:absolute;right:auto;left:50%;top:18px;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:transparent;box-shadow:-7px 4px 0 0 #D9B45F}
+.hero .big{color:#fff!important;font-size:40px}
+.hero .lbl,#nowSub{color:rgba(255,255,255,.78)!important}
+.hero .slots{justify-content:center}
+.hero .slot{background:rgba(255,255,255,.1)!important;border:1px solid rgba(217,180,95,.45)!important;color:#fff!important}
+.slot{background:var(--goldsoft)!important;color:#6E4F14!important}
+.card,.kb button,.st,.list,.chips button{background:var(--surface)}
+.kb .v{color:var(--green2)}
+.num{border-radius:14px 14px 7px 7px;background:var(--soft);color:var(--green2)}
+.btn.main,.msg.u,#askf .ic.main{background:var(--green)!important;color:#fff}
+.btn.main{box-shadow:inset 0 -2px 0 rgba(0,0,0,.18),0 10px 22px -12px rgba(14,58,43,.7)!important}
+.chips button.on{background:var(--green)!important;color:#fff!important}
+.seg button.on{color:var(--green2)!important}
+.pill.ok,.pill.blue,.qa.ok{background:var(--soft)!important;color:var(--green2)!important}
+.pill.warn{background:var(--goldsoft)!important;color:#7A5410!important}
+nav{background:rgba(255,255,255,.96)!important}
+nav button{color:#8C9993!important}
+nav button.on{color:var(--green2)!important;background:var(--goldsoft)!important}
+nav button.on svg{stroke:var(--green2)!important}
+input:focus,textarea:focus{box-shadow:0 0 0 3px rgba(176,131,47,.28)!important}
+:focus-visible{outline-color:var(--gold)!important}
+a{color:var(--green)}
+.wkv{background:var(--goldsoft)!important;color:#6E4F14!important}
+.bar i{background:linear-gradient(90deg,var(--green),var(--gold))!important}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
 </head>
-<body data-build="1796661703">
+<body data-build="1796722498">
 <script>/* safety net: even if the main code fails, the phone picks up a fixed version by itself */
 (function(){var b=document.body.dataset.build;function chk(){fetch('index.html?'+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/data-build="(\d+)"/);if(m&&+m[1]>+b&&!sessionStorage['up'+m[1]]){sessionStorage['up'+m[1]]=1;location.replace(location.pathname+'?'+Date.now())}}).catch(function(){})}chk();setInterval(chk,120000)})();</script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
