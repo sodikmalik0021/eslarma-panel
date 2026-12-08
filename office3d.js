@@ -445,7 +445,7 @@ export function mount(el, opts) {
   chairSrc = (n) => models[n] ||= get('furn/' + n + '.glb').then((g) => { shadowsDirty = true; return bake(prep(g.scene)); });
 
   const W = 14, D = 11, H = 4.2; // compact office (owner: too much empty space)
-  const cam = new THREE.PerspectiveCamera(35, 1, 0.05, 200); const HOME = new THREE.Vector3(14.2, 12.6, 15.2), HOMET = new THREE.Vector3(2.3, 0.9, 0);
+  const cam = new THREE.PerspectiveCamera(35, 1, 0.05, 200); const HOME = new THREE.Vector3(14.6, 13.4, 17.6), HOMET = new THREE.Vector3(2.3, 0.9, 1.7); // the fitness room at the front is in view too
   cam.position.copy(HOME);
   const ctl = new OrbitControls(cam, renderer.domElement);
   Object.assign(ctl, { enableDamping: true, dampingFactor: 0.08, enablePan: true, screenSpacePanning: true, zoomToCursor: true, minDistance: 1.2, maxDistance: 40, maxPolarAngle: 1.45, minPolarAngle: 0.2, autoRotate: true, autoRotateSpeed: 0.5, rotateSpeed: 0.7, zoomSpeed: 0.9 });
@@ -464,14 +464,16 @@ export function mount(el, opts) {
   const floor = mesh(new THREE.PlaneGeometry(W, D), M(0xffffff, { map: woodTex(), roughness: 0.55 }), 0, 0.005, 0, scene, false); floor.rotation.x = -Math.PI / 2;
   // two rooms built on at the right: the director (back) and his assistant (front), each with a door to the hall
   const EXT = 4.6, RX = W / 2 + EXT, RC = W / 2 + EXT / 2;
+  // the fitness room built on at the front (owner 2026-12-08): x GX0..RX, z D/2..GZ1, its door from the hall at x = GDX
+  const GX0 = 3.0, GZ1 = D / 2 + 4.0, GDX = 5.0, GZA = D / 2 + 1.1;
   rb(EXT + 0.35, 0.5, D + 0.7, MAT.base, RC + 0.175, -0.25, 0, scene, 0.08);
   for (const [z, c] of [[-D / 4, 0x8E6A4E], [D / 4, 0xD9D3CB]]) { const f = mesh(new THREE.PlaneGeometry(EXT, D / 2), M(c, { map: z < 0 ? woodTex() : null, roughness: z < 0 ? 0.5 : 0.95 }), RC, 0.006, z, scene, false); f.rotation.x = -Math.PI / 2; }
 
   // walls: a wall with everything on it hides when seen from outside, so the room turns 360°
   const walls = [];
-  const wall = (x, z, ry, w) => {
+  const wall = (x, z, ry, w, doors) => {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; g.userData.solo = true; scene.add(g);
-    rb(w, H, 0.16, MAT.wall, 0, H / 2, -0.08, g, 0.02);
+    if (doors) doorWall(g, w, doors); else rb(w, H, 0.16, MAT.wall, 0, H / 2, -0.08, g, 0.02);
     rb(w, 0.14, 0.04, M(0xFFFFFF), 0, 0.07, 0.02, g, 0.01);
     for (let k = -2; k <= 2; k++) {
       const s = new THREE.Group(); s.position.set(k * (w / 5.2), H - 0.15, 0.35); g.add(s);
@@ -480,6 +482,21 @@ export function mount(el, opts) {
     }
     walls.push(g); return g;
   };
+  function doorWall(g, w, doors) { // a wall with door openings: [local x, sign text]
+    const DW = 1.0, DH = 2.2, cuts = doors.map(([dx]) => dx).sort((a, b) => a - b); let x0 = -w / 2;
+    for (const dx of cuts.concat(w / 2 + DW / 2)) { const x1 = dx - DW / 2; if (x1 > x0 + 0.01) rb(x1 - x0, H, 0.16, MAT.wall, (x0 + x1) / 2, H / 2, -0.08, g, 0.02); x0 = dx + DW / 2; }
+    g.userData.signs = [];
+    for (const [dx, text] of doors) {
+      rb(DW, H - DH, 0.16, MAT.wall, dx, DH + (H - DH) / 2, -0.08, g, 0.02);
+      for (const sx of [-1, 1]) rb(0.05, DH, 0.2, MAT.frame, dx + sx * (DW / 2 + 0.01), DH / 2, -0.08, g, 0.01);
+      rb(DW + 0.12, 0.05, 0.2, MAT.frame, dx, DH + 0.02, -0.08, g, 0.01);
+      const leaf = new THREE.Group(); leaf.position.set(dx - DW / 2 + 0.03, 0, -0.16); leaf.rotation.y = 1.25; g.add(leaf);
+      rb(DW - 0.06, DH - 0.03, 0.045, M(0xB08A64, { roughness: 0.5 }), (DW - 0.06) / 2, (DH - 0.03) / 2, 0, leaf, 0.006);
+      rb(0.03, 0.2, 0.06, MAT.chrome, DW - 0.16, 1.02, 0, leaf, 0.01);
+      const t = canvasTex(600, 140, (c, cw) => { rr(c, 0, 10, cw, 120, 30); c.fillStyle = '#10202A'; c.fill(); c.fillStyle = '#F2B33D'; c.font = `800 60px ${FONT}`; c.textAlign = 'center'; c.fillText(text, cw / 2, 92); }); t.redraw();
+      g.userData.signs.push(mesh(new THREE.PlaneGeometry(1.1, 0.26), new THREE.MeshBasicMaterial({ map: t.tex, transparent: true, toneMapped: false }), dx, DH + 0.3, 0.012, g, false));
+    }
+  }
   const inners = []; // walls between rooms: low when they would hide the room behind them
   const innerWall = (x, z, ry, w, doors = []) => { // doors: [local x, sign text]
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; g.userData.solo = true; scene.add(g);
@@ -500,7 +517,7 @@ export function mount(el, opts) {
     inners.push(g); return g;
   };
   // local x of a wall: back = world x, left = -world z, right = world z, front = -world x
-  const back = wall(0, -D / 2, 0, W), left = wall(-W / 2, 0, Math.PI / 2, D), front = wall(0, D / 2, Math.PI, W);
+  const back = wall(0, -D / 2, 0, W), left = wall(-W / 2, 0, Math.PI / 2, D), front = wall(0, D / 2, Math.PI, W, [[-GDX, 'ФИТНЕС']]);
   const right = innerWall(W / 2, 0, -Math.PI / 2, D, [[-2.4, 'ДИРЕКТОР'], [1.3, 'ПОМОЩНИЦА']]);
   const right2 = wall(RX, 0, -Math.PI / 2, D), back2 = wall(RC, -D / 2, 0, EXT), front2 = wall(RC, D / 2, Math.PI, EXT);
   const split = innerWall(RC, 0, Math.PI, EXT); // between the two rooms, its face looks into the director's room
@@ -605,6 +622,86 @@ export function mount(el, opts) {
     mesh(G.kbh ||= new THREE.TorusGeometry(0.06, 0.013, 8, 18, Math.PI), iron, 0, 0.11, 0, kb);
     mesh(G.ball ||= new THREE.SphereGeometry(0.32, 28, 20), M(0xC9D6E8, { roughness: 0.4 }), FIT.pos.x - 1.15, 0.32, FIT.pos.z + 0.85, scene); }
 
+  // ---------- the fitness room (owner 2026-12-08): workers with free time train here in sports clothes ----------
+  const GYM = []; // stations: { kind, pos, ry, app (where he steps in from), who, pv }
+  { const GW = RX - GX0, GC = (GX0 + RX) / 2, GZm = (D / 2 + GZ1) / 2, GD = GZ1 - D / 2;
+    rb(GW + 0.35, 0.5, GD + 0.35, MAT.base, GC - 0.175 + 0.175, -0.25, GZm + 0.175, scene, 0.08);
+    const rub = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#E3E7E8'; g.fillRect(0, 0, w, h); // light rubber sports floor with fine flecks
+      for (let i = 0; i < 2600; i++) { const v = 150 + ((i * 97) % 90); g.fillStyle = `rgba(${v},${v + 6},${v + 8},.55)`; g.fillRect((i * 7919) % w, (i * 104729) % h, 2, 2); }
+      g.strokeStyle = 'rgba(150,160,165,.35)'; g.lineWidth = 2; for (let k = 0; k <= 2; k++) { g.beginPath(); g.moveTo(0, k * 256); g.lineTo(w, k * 256); g.moveTo(k * 256, 0); g.lineTo(k * 256, h); g.stroke(); } }); rub.redraw();
+    rub.tex.wrapS = rub.tex.wrapT = THREE.RepeatWrapping; rub.tex.repeat.set(GW / 1.6, GD / 1.6);
+    const fl = mesh(new THREE.PlaneGeometry(GW, GD), M(0xffffff, { map: rub.tex, roughness: 0.92 }), GC, 0.006, GZm, scene, false); fl.rotation.x = -Math.PI / 2;
+    const gf = wall(GC, GZ1, Math.PI, GW), gr = wall(RX, GZm, -Math.PI / 2, GD); // gf local x = -(world x - GC)
+    // the side to the lounge: a low wall with glass above, so the hall stays in view; our sign on it
+    { const gl = new THREE.Group(); gl.position.set(GX0, 0, GZm); gl.rotation.y = Math.PI / 2; scene.add(gl); // local x = -(world z - GZm)
+      rb(GD, 1.05, 0.16, MAT.wall, 0, 0.525, -0.08, gl, 0.02); rb(GD, 0.05, 0.2, MAT.frame, 0, 1.07, -0.08, gl, 0.01);
+      mesh(new THREE.PlaneGeometry(GD, 1.85), MAT.glass, 0, 2.02, -0.08, gl, false); rb(GD, 0.05, 0.12, MAT.frame, 0, 2.96, -0.08, gl, 0.01);
+      for (let k = -2; k <= 2; k++) rb(0.04, 1.9, 0.1, MAT.frame, k * GD / 4, 2.02, -0.08, gl, 0.005);
+      const sg = canvasTex(900, 180, (c, w, h) => { c.fillStyle = '#12A36F'; c.font = `900 92px ${FONT}`; c.textAlign = 'center'; c.fillText('ESLARMA · FIT', w / 2, 126); }); sg.redraw();
+      for (const sd of [1, -1]) { const m = mesh(new THREE.PlaneGeometry(1.6, 0.32), new THREE.MeshBasicMaterial({ map: sg.tex, transparent: true, toneMapped: false }), 0.6, 0.66, sd > 0 ? 0.002 : -0.162, gl, false); if (sd < 0) m.rotation.y = Math.PI; } }
+    // a big mirror on the far wall behind the mats and dumbbells (light glass with soft reflections)
+    const mir = canvasTex(512, 320, (c, w, h) => { const g2 = c.createLinearGradient(0, 0, w, h); g2.addColorStop(0, '#F4F8FA'); g2.addColorStop(0.45, '#DCE7EC'); g2.addColorStop(0.55, '#EEF4F6'); g2.addColorStop(1, '#C9D7DD'); c.fillStyle = g2; c.fillRect(0, 0, w, h);
+      c.fillStyle = 'rgba(255,255,255,.45)'; c.beginPath(); c.moveTo(w * 0.15, 0); c.lineTo(w * 0.3, 0); c.lineTo(w * 0.1, h); c.lineTo(-w * 0.05, h); c.fill(); }); mir.redraw();
+    rb(3.12, 1.92, 0.04, M(0xF4F5F6, { roughness: 0.3 }), 2.3, 1.45, 0.03, gf, 0.01);
+    mesh(new THREE.PlaneGeometry(3.0, 1.8), M(0xffffff, { map: mir.tex, roughness: 0.08, metalness: 0.1 }), 2.3, 1.45, 0.056, gf, false);
+    rb(1.9, 2.2, 0.06, MAT.frame, -3.0, 2.0, 0.03, gf, 0.01); mesh(new THREE.PlaneGeometry(1.8, 2.1), new THREE.MeshBasicMaterial({ map: sky.tex, toneMapped: false }), -3.0, 2.0, 0.065, gf, false); rb(0.04, 2.1, 0.03, MAT.frame, -3.0, 2.0, 0.08, gf, 0.005);
+    const tvT = canvasTex(1024, 576, (c, w, h) => { const gr2 = c.createLinearGradient(0, 0, w, h); gr2.addColorStop(0, '#12A36F'); gr2.addColorStop(1, '#0B6E8C'); c.fillStyle = gr2; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#fff'; c.font = `900 92px ${FONT}`; c.fillText('Тренировка', 60, 170); c.font = `600 44px ${FONT}`; c.fillStyle = 'rgba(255,255,255,.85)';
+      ['Разминка · 5 мин', 'Бег / велосипед · 15 мин', 'Гантели · 3 × 12', 'Растяжка · 5 мин'].forEach((t, i) => c.fillText('•  ' + t, 70, 270 + i * 70)); }); tvT.redraw();
+    rb(2.02, 1.16, 0.06, MAT.bezel, -0.6, 2.55, 0.05, gf, 0.02); mesh(new THREE.PlaneGeometry(1.92, 1.08), new THREE.MeshBasicMaterial({ map: tvT.tex, toneMapped: false }), -0.6, 2.55, 0.082, gf, false);
+
+    const iron = M(0x2B2E33, { roughness: 0.35, metalness: 0.45 }), graph = M(0x3A3F45, { roughness: 0.45, metalness: 0.2 }), rubber = M(0x1C1F22, { roughness: 0.9 });
+    const green = M(0x14B37D, { roughness: 0.4 }), soft = M(0xF3F4F5, { roughness: 0.4 }), pad = M(0x2E3338, { roughness: 0.7 });
+    const station = (kind, x, z, ry, app, extra = {}) => { const pv = new THREE.Group(); pv.position.set(x, 0, z); pv.rotation.y = ry; scene.add(pv);
+      const st = { kind, gym: true, pos: new THREE.Vector3(x, 0, z), ry, app: new THREE.Vector3(app[0], 0, app[1]), who: null, pv, ...extra }; GYM.push(st); return st; };
+    // treadmills (facing the far wall): deck, moving belt, rails, a console with a lit screen
+    const beltT = canvasTex(64, 512, (g, w, h) => { g.fillStyle = '#25292D'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.06)'; for (let y = 0; y < h; y += 16) g.fillRect(0, y, w, 3); }); beltT.redraw();
+    beltT.tex.wrapS = beltT.tex.wrapT = THREE.RepeatWrapping; beltT.tex.repeat.set(1, 3);
+    const conT = canvasTex(320, 120, (c, w, h) => { c.fillStyle = '#0E1A16'; c.fillRect(0, 0, w, h); c.fillStyle = '#3DDC97'; c.font = `800 46px ${FONT}`; c.fillText('8.5', 22, 70); c.font = `600 22px ${FONT}`; c.fillText('км/ч', 22, 102);
+      c.fillStyle = '#fff'; c.font = `800 46px ${FONT}`; c.fillText('12:40', 150, 70); c.fillStyle = '#9AA8A2'; c.font = `600 22px ${FONT}`; c.fillText('время', 150, 102); }); conT.redraw();
+    for (const x of [9.35, 10.65]) { const t = new THREE.Group(); t.position.set(x, 0, 8.45); scene.add(t);
+      rb(0.8, 0.14, 1.9, graph, 0, 0.09, 0, t, 0.04); rb(0.84, 0.05, 1.86, soft, 0, 0.165, 0, t, 0.02);
+      const belt = mesh(new THREE.PlaneGeometry(0.5, 1.62), new THREE.MeshStandardMaterial({ map: beltT.tex.clone(), roughness: 0.85 }), 0, 0.195, -0.05, t, false); belt.rotation.x = -Math.PI / 2; belt.material.map.needsUpdate = true;
+      rb(0.82, 0.24, 0.34, soft, 0, 0.2, 0.86, t, 0.08); rb(0.6, 0.02, 0.05, green, 0, 0.33, 0.7, t, 0.01);
+      for (const sx of [-1, 1]) { limb([sx * 0.36, 0.28, 0.82], [sx * 0.33, 1.22, 0.98], 0.03, soft, t); limb([sx * 0.33, 1.02, 0.92], [sx * 0.36, 1.02, 0.42], 0.022, MAT.chrome, t); }
+      const con = new THREE.Group(); con.position.set(0, 1.3, 0.98); con.rotation.x = -0.55; t.add(con); rb(0.74, 0.3, 0.06, soft, 0, 0, 0, con, 0.03); rb(0.56, 0.06, 0.08, graph, 0, -0.17, 0.02, con, 0.02);
+      mesh(new THREE.PlaneGeometry(0.36, 0.135), new THREE.MeshBasicMaterial({ map: conT.tex, toneMapped: false }), 0, 0.04, 0.032, con, false);
+      station('tread', x, 8.2, 0, [x, 7.2], { belt }); }
+    // exercise bike
+    { const x = 8.05, z = 8.45, b = new THREE.Group(); b.position.set(x, 0, z); scene.add(b);
+      for (const zz of [-0.42, 0.42]) rb(0.56, 0.06, 0.08, graph, 0, 0.03, zz, b, 0.03);
+      limb([0, 0.06, -0.42], [0, 0.78, -0.22], 0.035, soft, b); limb([0, 0.06, 0.42], [0, 1.0, 0.28], 0.04, soft, b); limb([0, 0.35, -0.3], [0, 0.35, 0.36], 0.03, soft, b);
+      const fw = mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.06, 32), graph, 0, 0.38, 0.3, b); fw.rotation.z = Math.PI / 2; mesh(new THREE.TorusGeometry(0.2, 0.012, 8, 32), green, 0.032, 0.38, 0.3, b).rotation.y = Math.PI / 2;
+      rb(0.26, 0.07, 0.3, pad, 0, 0.82, -0.24, b, 0.03);
+      limb([-0.22, 1.02, 0.32], [0.22, 1.02, 0.32], 0.018, MAT.chrome, b); limb([-0.22, 1.02, 0.32], [-0.24, 1.0, 0.12], 0.018, rubber, b); limb([0.22, 1.02, 0.32], [0.24, 1.0, 0.12], 0.018, rubber, b);
+      rb(0.22, 0.14, 0.04, soft, 0, 1.13, 0.33, b, 0.02);
+      const crank = new THREE.Group(); crank.position.set(0, 0.34, 0.02); crank.userData.solo = true; b.add(crank);
+      for (const sx of [-1, 1]) { const arm = new THREE.Group(); arm.position.x = sx * 0.09; arm.rotation.x = sx > 0 ? 0 : Math.PI; crank.add(arm); rb(0.02, 0.17, 0.03, MAT.chrome, 0, 0.085, 0, arm, 0.008); rb(0.1, 0.025, 0.06, rubber, sx * 0.05, 0.17, 0, arm, 0.008); }
+      station('bike', x, z - 0.24, 0, [x + 0.55, 7.2], { crank }); }
+    // yoga mats with kettlebells and a ball
+    [[6.1, 0x8FC9B5], [7.0, 0xC9B9E6]].forEach(([x, c], i) => { const m = rb(0.66, 0.012, 1.78, M(c, { roughness: 0.92 }), x, 0.007, 8.4, scene, 0.004); m.castShadow = false; station('mat', x, 8.25, 0, [x, 7.2]); });
+    for (const [x, z, r] of [[6.55, 9.2, 0.1], [6.8, 9.22, 0.12], [7.05, 9.2, 0.09]]) { const kb = mesh(new THREE.SphereGeometry(r, 18, 14), iron, x, r, z, scene); mesh(new THREE.TorusGeometry(r * 0.55, r * 0.12, 8, 18, Math.PI), iron, 0, r, 0, kb); }
+    mesh(new THREE.SphereGeometry(0.3, 28, 20), M(0x9CD3C2, { roughness: 0.4 }), 5.4, 0.3, 9.1, scene);
+    // dumbbell rack along the mirror wall
+    { const r = new THREE.Group(); r.position.set(3.42, 0, 7.9); r.rotation.y = Math.PI / 2; scene.add(r);
+      for (const sx of [-0.95, 0, 0.95]) { limb([sx, 0, -0.18], [sx, 0.78, -0.1], 0.025, iron, r); limb([sx, 0, 0.18], [sx, 0.5, 0.18], 0.025, iron, r); }
+      rb(2.0, 0.03, 0.22, iron, 0, 0.72, -0.08, r, 0.01).rotation.x = 0.35; rb(2.0, 0.03, 0.24, iron, 0, 0.46, 0.12, r, 0.01).rotation.x = 0.35;
+      const hex = new THREE.CylinderGeometry(1, 1, 1, 6);
+      for (let k = 0; k < 7; k++) for (const [y, zz] of [[0.8, -0.1], [0.53, 0.12]]) { const s2 = 0.045 + k * 0.006, db = new THREE.Group(); db.position.set(-0.85 + k * 0.28, y + s2 * 0.6, zz); r.add(db);
+        mesh(G.dbh ||= new THREE.CylinderGeometry(0.014, 0.014, 0.16, 10), MAT.chrome, 0, 0, 0, db).rotation.x = Math.PI / 2;
+        for (const e of [-1, 1]) { const h2 = mesh(hex, rubber, 0, 0, e * (0.08 + s2 * 0.5), db); h2.scale.set(s2, s2 * 0.9, s2); h2.rotation.x = Math.PI / 2; } } }
+    station('curl', 4.5, 7.35, 0, [4.5, 6.8]); station('curl', 4.5, 8.75, 0, [4.05, 7.9]);
+    // free-standing punching bag, lockers with a bench, a water cooler, plants
+    { const pb = new THREE.Group(); pb.position.set(11.0, 0, 6.5); scene.add(pb); mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.06, 32), graph, 0, 0.03, 0, pb);
+      limb([0, 0.06, -0.2], [0, 2.25, -0.2], 0.035, soft, pb); limb([0, 2.25, -0.2], [0, 2.25, 0.1], 0.03, soft, pb);
+      mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.95, 24), M(0xC0392B, { roughness: 0.5 }), 0, 1.45, 0.1, pb); limb([0, 1.95, 0.1], [0, 2.24, 0.1], 0.008, MAT.chrome, pb); }
+    for (let k = 0; k < 5; k++) { const x = 6.0 + k * 0.42; rb(0.4, 1.9, 0.45, k % 2 ? M(0xEDE7DE, { roughness: 0.5 }) : M(0xF7F8F8, { roughness: 0.35 }), x, 0.95, D / 2 + 0.26, scene, 0.02);
+      rb(0.02, 0.14, 0.03, MAT.chrome, x + 0.13, 1.05, D / 2 + 0.5, scene, 0.008); rb(0.26, 0.03, 0.01, MAT.black, x, 1.75, D / 2 + 0.49, scene, 0.004); }
+    rb(1.6, 0.06, 0.34, M(0xC8A27A, { roughness: 0.5 }), 6.85, 0.44, D / 2 + 0.78, scene, 0.02); for (const x of [6.2, 7.5]) rb(0.05, 0.42, 0.28, MAT.chrome, x, 0.21, D / 2 + 0.78, scene, 0.01);
+    { const wc = new THREE.Group(); wc.position.set(3.45, 0, D / 2 + 0.4); scene.add(wc); rb(0.34, 1.0, 0.34, soft, 0, 0.5, 0, wc, 0.04);
+      mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.42, 24), MAT.glass, 0, 1.22, 0, wc); mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.36, 24), M(0x9FD8F0, { transparent: true, opacity: 0.55, roughness: 0.1 }), 0, 1.2, 0, wc, false); }
+  }
+
   // ---------- real models: furniture, then people ----------
   const place = (name, x, z, ry = 0, parent = scene, y = 0, s = 1) => get('furn/' + name + '.glb').then((g) => {
     const o = bake(prep(g.scene)); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); parent.add(o); return o; });
@@ -659,7 +756,8 @@ export function mount(el, opts) {
     await Promise.all(Object.entries(CLIPS).map(async ([k, n]) => { acts[k] = mixer.clipAction(fit(await clip(sex + '_' + n), names)); }));
     acts.look.setLoop(THREE.LoopOnce, 1); acts.look.clampWhenFinished = true;
     const B = (n) => root.getObjectByName('Bip01_' + n);
-    const P = { root, mixer, acts, cur: null, base: 'sit', hands: [B('L_Hand'), B('R_Hand')],
+    let body = null; root.traverse((o) => { if (o.isSkinnedMesh && [].concat(o.material).some((m) => /_body$/.test(m.name))) body = o; });
+    const P = { root, mixer, acts, cur: null, base: 'sit', hands: [B('L_Hand'), B('R_Hand')], body, sportFile: s.id !== 'director' && s.id !== 'assistant' && body ? file : null,
       arms: [[B('L_UpperArm'), B('L_Forearm'), B('L_Hand')], [B('R_UpperArm'), B('R_Forearm'), B('R_Hand')]], head: B('Head'), mouseAt: Math.random() < 0.5,
       // every finger joint with its straight rest pose, and the bones that tell where the palm looks
       fingers: ['L', 'R'].map((sd) => [0, 1, 2, 3, 4].map((f) => ['', '1', '2'].map((k) => root.getObjectByName(`Bip01_${sd}_Finger${f}${k}`)).filter(Boolean).map((b) => ({ b, q: b.quaternion.clone() })))),
@@ -675,8 +773,10 @@ export function mount(el, opts) {
   const COFFEE = { pos: new THREE.Vector3(-5.92, 0, 3.35), ry: -Math.PI / 2 };
   function wanted(s) { // the desk, or a relax place when he only waits
     const a = s.a || {};
-    if (s.id === 'director' || s.id === 'assistant' || a.state !== 'wait') { relaxSpots.forEach((r) => { if (r.who === s.id) r.who = null; }); return 'desk'; }
-    const r = relaxSpots.find((x) => x.who === s.id) || ['massage', 'sofa', 'arm'].map((k) => relaxSpots.find((x) => !x.who && x.kind === k)).find(Boolean); if (!r) return 'desk'; r.who = s.id; return r;
+    const free = () => { relaxSpots.concat(GYM).forEach((r) => { if (r.who === s.id) r.who = null; }); };
+    if (s.id === 'director' || s.id === 'assistant' || a.state !== 'wait' || (focus && focus.s === s)) { free(); return 'desk'; }
+    // free time: to the fitness room (owner 2026-12-08), and only when it is full, to the lounge
+    const r = GYM.find((x) => x.who === s.id) || relaxSpots.find((x) => x.who === s.id) || GYM.find((x) => !x.who) || ['massage', 'sofa', 'arm'].map((k) => relaxSpots.find((x) => !x.who && x.kind === k)).find(Boolean); if (!r) return 'desk'; r.who = s.id; return r;
   }
   function poseOf(s, spot) { // where he is and which way he leaves
     if (spot === 'desk') { const d = s.deskSpot; d.parent.updateMatrixWorld(true); const p = d.parent.localToWorld(d.pos.clone());
@@ -700,7 +800,10 @@ export function mount(el, opts) {
     return pts;
   }
   function settle(P, s, spot) { // sit down (or stand with a coffee) at a place
-    P.at = spot; P.walk = null; P.goal = null; if (spot !== FIT) sporty(P, false);
+    P.at = spot; P.walk = null; P.goal = null; if (spot !== FIT && !(spot && spot.gym)) sporty(P, false);
+    if (spot && spot.gym) { scene.add(P.root); P.root.position.copy(spot.pos); P.root.rotation.set(0, spot.ry, 0); sporty(P, true); P.back = performance.now() + 100000 + Math.random() * 80000;
+      P.base = spot.kind === 'tread' ? 'walk' : spot.kind === 'bike' ? 'sit' : 'idle'; if (spot.kind === 'tread') { P.root.position.y = 0.2; P.acts.walk.timeScale = 1.55; }
+      if (spot.kind === 'curl') dumbbells(P, true); shadowsDirty = true; P.play(P.base); return; }
     if (spot === 'desk') { const d = s.deskSpot; d.parent.add(P.root); P.root.position.copy(d.pos); P.root.rotation.set(0, d.rot, 0);
       P.base = (s.a || {}).state === 'err' && s.id !== 'director' ? 'think' : 'sit'; }
     else if (spot === FIT) { scene.add(P.root); P.root.position.copy(FIT.pos); P.root.rotation.set(0, FIT.ry, 0); P.base = 'idle'; P.back = performance.now() + 40000 + Math.random() * 20000; sporty(P, true); }
@@ -714,8 +817,19 @@ export function mount(el, opts) {
     if (a.chair) pts.push(side(a), turn); else pts.push(turn);
     if (b.chair) pts.push(side(b)); pts.push(b.p.clone()); return pts;
   }
+  const GV = (x, z, sp) => { const v = new THREE.Vector3(x, 0, z); if (sp !== undefined) v.sp = sp; return v; };
+  const DOOR_HALL_OUT = { p: GV(GDX, AISLE[2] + 0.01), out: new THREE.Vector3(0, 0, -1) }, DOOR_HALL_IN = { p: GV(GDX, AISLE[2] - 0.01), out: new THREE.Vector3(0, 0, 1) };
+  function gymPath(s, from, to) { // hall aisle -> the door -> the gym aisle -> the station (and back)
+    const fg = from && from.gym, tg = to && to.gym, pts = [];
+    if (fg) pts.push(GV(from.app.x, from.app.z), GV(from.app.x, GZA));
+    if (!fg) pts.push(...route(poseOf(s, from), DOOR_HALL_IN), GV(GDX, D / 2), GV(GDX, GZA, true));
+    if (tg) { pts.push(GV(to.app.x, GZA), GV(to.app.x, to.app.z), to.pos.clone()); return pts; }
+    pts.push(GV(GDX, GZA), GV(GDX, D / 2 - 0.15, false), ...route(DOOR_HALL_OUT, poseOf(s, to))); return pts;
+  }
   function walkTo(P, s, spot) {
-    const pts = s.id === 'assistant' ? roomRoute(poseOf(s, P.at), poseOf(s, spot)) : route(poseOf(s, P.at), poseOf(s, spot));
+    if (P.at && P.at.gym) { if (P.at.kind === 'curl') dumbbells(P, false); if (P.at.who === s.id && P.at !== spot) P.at.who = null; }
+    P.acts.walk.timeScale = 1; if (spot && spot.gym && P.sportFile && !P.sport) { sporty(P, true); sporty(P, false); } // fetch the sports clothes on the way, so they are ready at the door
+    const pts = (P.at && P.at.gym) || (spot && spot.gym) ? gymPath(s, P.at, spot) : s.id === 'assistant' ? roomRoute(poseOf(s, P.at), poseOf(s, spot)) : route(poseOf(s, P.at), poseOf(s, spot));
     scene.attach(P.root); const r = P.root.position, t = pts[0]; r.y = 0;
     P.root.rotation.set(0, Math.atan2(t.x - r.x, t.z - r.z), 0);
     P.walk = { pts, k: 0, to: spot }; P.at = null; P.play('walk');
@@ -723,7 +837,7 @@ export function mount(el, opts) {
   function stepWalk(P, s, dt) {
     const w = P.walk, t = w.pts[w.k], r = P.root.position, dx = t.x - r.x, dz = t.z - r.z, L = Math.hypot(dx, dz), v = 0.99 * dt; // the speed of the steps in the clip, so the feet do not slide
     if (L > 0.02) { let d = Math.atan2(dx, dz) - P.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); P.root.rotation.y += d * Math.min(1, dt * 7); }
-    if (L <= v) { r.x = t.x; r.z = t.z; if (++w.k >= w.pts.length) { settle(P, s, w.to); seatPerson(s); } }
+    if (L <= v) { r.x = t.x; r.z = t.z; if (t.sp !== undefined) sporty(P, t.sp); if (++w.k >= w.pts.length) { settle(P, s, w.to); seatPerson(s); } }
     else { r.x += (dx / L) * v; r.z += (dz / L) * v; }
   }
   function seatPerson(s) {
@@ -732,10 +846,20 @@ export function mount(el, opts) {
     if (P.at === undefined) { settle(P, s, want); return; }       // first time: he is already there
     if (P.walk || P.at === COFFEE || P.at === FIT) return;        // finishes the trip (or the workout) first
     if (P.at !== want) { walkTo(P, s, want); return; }
+    if (want.gym) return;
     const base = want === 'desk' ? ((s.a || {}).state === 'err' && s.id !== 'director' ? 'think' : 'sit') : 'relax';
     if (P.base !== base) { P.base = base; P.play(base); }
   }
-  function sporty(P, on) { // denim blue of the body texture -> black leggings
+  function sporty(P, on) {
+    if (P.sportFile) { P.wantSport = on;
+      if (on && !P.sport) { P.sport = 'loading'; get('sport/' + P.sportFile + '.glb').then((g) => { let sm = null; g.scene.traverse((o) => { if (o.isSkinnedMesh) sm = o; });
+        const bones = sm.skeleton.bones.map((b) => P.root.getObjectByName(b.name)); if (bones.some((b) => !b)) throw new Error('кости');
+        const m = new THREE.SkinnedMesh(sm.geometry, sm.material); Object.assign(m, { castShadow: true, receiveShadow: true, frustumCulled: false, name: 'sport' });
+        sm.material.envMapIntensity = 1; sm.material.metalness = 0; sm.material.roughness = 0.72;
+        P.body.parent.add(m); m.position.copy(P.body.position); m.quaternion.copy(P.body.quaternion); m.scale.copy(P.body.scale);
+        m.bind(new THREE.Skeleton(bones, sm.skeleton.boneInverses), P.body.bindMatrix); P.sport = m; sporty(P, P.wantSport); }).catch((e) => { P.sport = null; P.sportFile = null; oops('спортивная форма', e); }); }
+      if (P.sport && P.sport !== 'loading') { P.sport.visible = on; P.body.visible = !on; shadowsDirty = true; } return; }
+    // the assistant: denim blue of the body texture -> black leggings
     P.root.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) {
       if (!m.map || !m.map.image || /head|opacity/i.test(m.name)) continue;
       if (!m.userData.day) m.userData.day = m.map;
@@ -746,6 +870,25 @@ export function mount(el, opts) {
         g.putImageData(d, 0, 0); const t = m.map.clone(); t.image = c; t.needsUpdate = true; m.userData.gym = t; }
       const want = on ? m.userData.gym : m.userData.day; if (want && m.map !== want) { m.map = want; m.needsUpdate = true; } } });
   }
+  function dumbbells(P, on) {
+    if (!on) { (P.dbs || []).forEach((d) => d.removeFromParent()); return; }
+    P.dbs ||= P.hands.map((h) => { const d = new THREE.Group(), hx = new THREE.CylinderGeometry(0.05, 0.05, 0.05, 6);
+      mesh(G.dbh ||= new THREE.CylinderGeometry(0.014, 0.014, 0.16, 10), MAT.chrome, 0, 0, 0, d).rotation.x = Math.PI / 2;
+      for (const e of [-1, 1]) mesh(hx, M(0x1C1F22, { roughness: 0.9 }), 0, 0, e * 0.095, d).rotation.x = Math.PI / 2; d.rotation.set(DBR[0], DBR[1], DBR[2]); return d; });
+    P.hands.forEach((h, i) => { if (!h) return; const d = P.dbs[i]; h.add(d); d.position.set(0.085, -0.02, i ? 0.01 : -0.01); d.scale.setScalar(1 / Math.max(1e-3, h.getWorldScale(tmp).x)); });
+  }
+  const FB = (P) => P.fitB ||= ((B) => ({ th: [B('L_Thigh'), B('R_Thigh')], ca: [B('L_Calf'), B('R_Calf')], ft: [B('L_Foot'), B('R_Foot')], ua: [B('L_UpperArm'), B('R_UpperArm')], fa: [B('L_Forearm'), B('R_Forearm')], sp: B('Spine'), sp1: B('Spine1') }))((n) => P.root.getObjectByName('Bip01_' + n));
+  function gymMove(P, s, T, dt) {
+    const st = P.at, F = FB(P);
+    if (st.kind === 'mat') exercise(P, T + s.g.id);
+    else if (st.kind === 'bike') { const a = T * 6.0; st.crank.rotation.x = -a; // pedals turn, the legs push them
+      F.th.forEach((b, j) => b && b.rotateZ(0.22 * Math.sin(a + j * Math.PI))); F.ca.forEach((b, j) => b && b.rotateZ(-0.3 - 0.28 * Math.sin(a + j * Math.PI + 0.9)));
+      P.root.position.y = GYMSIT; }
+    else if (st.kind === 'curl') { const k = 0.5 - 0.5 * Math.cos(T * 2.4), alt = Math.floor(T * 2.4 / (2 * Math.PI)) % 2; // biceps curls, one hand after the other
+      F.fa.forEach((b, j) => b && b.rotateZ(CURL * (j === alt ? k : 0.05))); }
+    else if (st.kind === 'tread') { st.belt.material.map.offset.y -= dt * 1.9; }
+  }
+  let GYMSIT = 0.3, CURL = -1.9; const DBR = [0, 0, 0];
   let nextFit = performance.now() + 20000; // now and then she goes to train
   function exercise(P, T) { // squats with the arms forward, then overhead reaches
     const B = (n) => P.root.getObjectByName('Bip01_' + n), k = 0.5 - 0.5 * Math.cos(T * 2.2), sq = Math.floor(T / 12) % 2 === 0;
@@ -845,14 +988,16 @@ export function mount(el, opts) {
   el.append(meBar, hint);
   let me = null, meOn = false, meNear = null, cup = null, meLoading = null, hintT = 0;
   const say = (s, ms = 3500) => { hint.textContent = s; hint.style.display = 'block'; hintT = performance.now() + ms; };
-  const DOORS = { director: new THREE.Vector3(W / 2, 0, -2.4), assistant: new THREE.Vector3(W / 2, 0, 1.3) };
-  const roomOf = (p) => (p.x < W / 2 ? 'hall' : p.z < 0 ? 'director' : 'assistant');
-  const clampTo = (p, room) => { const m = 0.4; if (room === 'hall') { p.x = Math.min(W / 2 - m, Math.max(-W / 2 + m, p.x)); p.z = Math.min(D / 2 - m, Math.max(-D / 2 + m, p.z)); }
+  const DOORS = { director: new THREE.Vector3(W / 2, 0, -2.4), assistant: new THREE.Vector3(W / 2, 0, 1.3), gym: new THREE.Vector3(GDX, 0, D / 2) };
+  const INTO = { director: new THREE.Vector3(1, 0, 0), assistant: new THREE.Vector3(1, 0, 0), gym: new THREE.Vector3(0, 0, 1) }; // which way is "into the room" at its door
+  const roomOf = (p) => (p.z > D / 2 ? 'gym' : p.x < W / 2 ? 'hall' : p.z < 0 ? 'director' : 'assistant');
+  const clampTo = (p, room) => { const m = 0.4; if (room === 'gym') { p.x = Math.min(RX - m, Math.max(GX0 + m, p.x)); p.z = Math.min(GZ1 - m, Math.max(D / 2 + m, p.z)); }
+    else if (room === 'hall') { p.x = Math.min(W / 2 - m, Math.max(-W / 2 + m, p.x)); p.z = Math.min(D / 2 - m, Math.max(-D / 2 + m, p.z)); }
     else { p.x = Math.min(RX - m, Math.max(W / 2 + m, p.x)); p.z = room === 'director' ? Math.min(-m, Math.max(-D / 2 + m, p.z)) : Math.min(D / 2 - m, Math.max(m, p.z)); } return p; };
   function hallRoute(a, b) { const q = (p) => ({ p: p.clone(), out: new THREE.Vector3(1, 0, 0) }); return route(q(a), q(b)); }
   function meRoute(from, to) { // along the aisles of the hall, through the doors into the rooms
     const ra = roomOf(from), rb = roomOf(to), pts = [];
-    const inDoor = (r) => DOORS[r].clone().add(new THREE.Vector3(0.7, 0, 0)), outDoor = (r) => DOORS[r].clone().add(new THREE.Vector3(-0.7, 0, 0));
+    const inDoor = (r) => DOORS[r].clone().addScaledVector(INTO[r], 0.7), outDoor = (r) => DOORS[r].clone().addScaledVector(INTO[r], -0.7);
     if (ra === rb && ra !== 'hall') return [to.clone()];
     let start = from.clone();
     if (ra !== 'hall') { pts.push(inDoor(ra), outDoor(ra)); start = outDoor(ra); }
@@ -889,7 +1034,7 @@ export function mount(el, opts) {
     fwd.copy(ctl.target).sub(cam.position); fwd.y = 0; fwd.normalize(); rgt.set(-fwd.z, 0, fwd.x);
     const d = nxt.copy(fwd).multiplyScalar(-jv.y).addScaledVector(rgt, jv.x).normalize(), r = me.root.position, ox = r.x, oz = r.z, v = 1.25 * Math.min(1, m) * dt;
     nxt.set(r.x + d.x * v, 0, r.z + d.z * v); const from = roomOf(r), to = roomOf(nxt);
-    const door = to !== from && Object.values(DOORS).some((q) => Math.abs(nxt.z - q.z) < 0.55 && Math.abs(nxt.x - q.x) < 0.8);
+    const door = to !== from && Object.entries(DOORS).some(([k, q]) => (INTO[k].x ? Math.abs(nxt.z - q.z) < 0.55 && Math.abs(nxt.x - q.x) < 0.8 : Math.abs(nxt.x - q.x) < 0.55 && Math.abs(nxt.z - q.z) < 0.8));
     clampTo(nxt, door ? to : from); r.x = nxt.x; r.z = nxt.z;
     let a = Math.atan2(d.x, d.z) - me.root.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); me.root.rotation.y += a * Math.min(1, dt * 8);
     me.play('walk'); meNear = null;
@@ -1013,6 +1158,9 @@ export function mount(el, opts) {
       P.mixer.update(dt);
       if (P.walk) { stepWalk(P, s, dt); walkShadow = true; }
       else if (P.at === COFFEE && now > P.back) walkTo(P, s, wanted(s));
+      else if (P.at && P.at.gym) { if (focus && focus.s === s) { P.root.position.y = 0; walkTo(P, s, wanted(s)); }
+        else if (now > P.back) { const nx = GYM.filter((x) => !x.who && x.kind !== P.at.kind); P.back = now + 60000; if (nx.length) { const n = nx[Math.floor(Math.random() * nx.length)]; P.at.who = null; n.who = s.id; P.root.position.y = 0; walkTo(P, s, n); } else gymMove(P, s, T, dt); }
+        else gymMove(P, s, T, dt); }
       else if (P.at === FIT) { if (now > P.back || (focus && focus.s === s) || (s.a && s.a.state !== 'wait')) { P.root.position.y = 0; walkTo(P, s, 'desk'); } else exercise(P, T); }
       else if (s.id === 'assistant' && P.at === 'desk' && now > nextFit && !(focus && focus.s === s) && (!s.a || s.a.state === 'wait')) { nextFit = now + 120000 + Math.random() * 90000; walkTo(P, s, FIT); }
       else if (P.base === 'sit' && P.cur === P.acts.sit && P.root.visible && P.arms[0][0]) work(P, s, T, i);
@@ -1029,7 +1177,7 @@ export function mount(el, opts) {
     if (shadowsDirty) { renderer.shadowMap.needsUpdate = true; shadowsDirty = false; lastShadow = now; }
     renderer.render(scene, cam);
   }
-  if (/o3dbg/.test(location.hash)) window.__o3 = { cam, ctl, scene, seats, relaxSpots, walkTo, settle, COFFEE, FIT, fit: () => { nextFit = 0; }, go: () => { nextCoffee = 0; }, meGo, me: () => me, standBy, coffee: () => bCoffee.click(), give: () => bGive.click(), walk: () => bWalk.click() }; // only for checks
+  if (/o3dbg/.test(location.hash)) window.__o3 = { cam, ctl, scene, seats, relaxSpots, walkTo, settle, COFFEE, FIT, GYM, wanted, tune: (a, b, r) => { GYMSIT = a; CURL = b; if (r) DBR.splice(0, 3, ...r); }, sim: (sec) => { for (let t = 0; t < sec; t += 0.05) seats.forEach((s) => { const P = s.person; if (P && P.walk) stepWalk(P, s, 0.05); }); }, fit: () => { nextFit = 0; }, go: () => { nextCoffee = 0; }, meGo, me: () => me, standBy, coffee: () => bCoffee.click(), give: () => bGive.click(), walk: () => bWalk.click() }; // only for checks
   frame();
   return {
     update,
