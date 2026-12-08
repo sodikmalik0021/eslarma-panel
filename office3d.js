@@ -550,7 +550,7 @@ export function mount(el, opts) {
     s.lamp = mesh(G.lamp ||= new THREE.SphereGeometry(0.09, 16, 12), lampMat(), x, y, z, parent, false);
     s.halo = mesh(G.halo ||= new THREE.RingGeometry(0.12, 0.16, 28), new THREE.MeshBasicMaterial({ color: 0x9AA8A2, transparent: true, opacity: 0.45, side: THREE.DoubleSide }), x, y, z, parent, false);
     s.tag = canvasTex(560, 140, nameTag);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: s.tag.tex, depthTest: true, transparent: true, sizeAttenuation: false })); sp.scale.set(0.12, 0.03, 1); // same small size on the screen near or far, hidden behind walls sp.position.set(x, y + 0.3, z); sp.renderOrder = 5; parent.add(sp); s.sprite = sp;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: s.tag.tex, depthTest: true, transparent: true, sizeAttenuation: false })); sp.scale.set(0.12, 0.03, 1); sp.position.set(x, y + 0.3, z); sp.renderOrder = 5; parent.add(sp); s.sprite = sp; // same small size on the screen near or far, hidden behind walls
   }
   function addHit(s, parent, w, h, d, x, y, z) { const m = mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }), x, y, z, parent, false); m.userData.s = s; picks.push(m); return m; }
   ORDER.forEach((id, i) => {
