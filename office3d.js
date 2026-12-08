@@ -69,11 +69,14 @@ function limb(a, b, r, mat, p) {
   const m = mesh(G['cap' + r + len.toFixed(2)] ||= new THREE.CapsuleGeometry(r, Math.max(0.01, len), 4, 10), mat, ...A.clone().add(B).multiplyScalar(0.5).toArray(), p);
   m.quaternion.setFromUnitVectors(UP, d.normalize()); return m;
 }
-function canvasTex(w, h, draw) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
+function canvasTex(w, h, draw, k = 1) { // k = pixels per unit: screens get more pixels when the camera comes close
+  const c = document.createElement('canvas'); let K = k, last = []; c.width = Math.round(w * K); c.height = Math.round(h * K);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  return { tex, redraw: (...a) => { const g = c.getContext('2d'); g.clearRect(0, 0, w, h); draw(g, w, h, ...a); tex.needsUpdate = true; } };
+  const o = { tex, redraw: (...a) => { last = a; const g = c.getContext('2d'); g.setTransform(K, 0, 0, K, 0, 0); g.clearRect(0, 0, w, h); draw(g, w, h, ...a); tex.needsUpdate = true; },
+    setK: (n) => { if (n === K) return; K = n; c.width = Math.round(w * K); c.height = Math.round(h * K); tex.dispose(); if (last.length) o.redraw(...last); } };
+  return o;
 }
+const SK = PHONE ? 1.35 : 1.8; // everyday sharpness of the workers' screens
 const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
 function cut(g, s, max) { s = String(s || ''); if (g.measureText(s).width <= max) return s; while (s.length && g.measureText(s + '…').width > max) s = s.slice(0, -1); return s + '…'; }
 function wrap(g, s, max, n) { const out = []; let cur = ''; for (const w of String(s || '').split(' ')) { const t = cur ? cur + ' ' + w : w; if (g.measureText(t).width > max && cur) { out.push(cur); cur = w; } else cur = t; } if (cur) out.push(cur); if (out.length > n) { out.length = n; out[n - 1] = cut(g, out[n - 1] + '…', max); } return out; }
@@ -82,21 +85,21 @@ const hhmm = (s) => { const d = new Date(s); if (isNaN(d)) return ''; const t = 
 const ago = (s) => { if (!s) return ''; const m = Math.round((Date.now() - new Date(s)) / 60000); return m < 1 ? 'только что' : m < 60 ? m + ' мин назад' : m < 2880 ? Math.round(m / 60) + ' ч назад' : Math.round(m / 1440) + ' дн назад'; };
 
 // ---------- simple furniture made in code ----------
-function desk(p) { // bench desk like the owner's photos: white top on white steel frames, a mobile pedestal; the person sits at +z
+let LEG = null;
+function desk(p) { // a cosy desk (owner 2026-12-08): rounded light-oak top on slim white legs, a small mint drawer unit
   const g = new THREE.Group(); p.add(g);
-  rb(1.6, 0.03, 0.8, MAT.white, 0, 0.765, 0, g, 0.01);
-  for (const sx of [-1, 1]) { const x = 0.74 * sx;
-    rb(0.04, 0.73, 0.04, MAT.steel, x, 0.385, -0.33, g, 0.008); rb(0.04, 0.73, 0.04, MAT.steel, x, 0.385, 0.33, g, 0.008);
-    rb(0.05, 0.03, 0.76, MAT.steel, x, 0.015, 0, g, 0.008); rb(0.04, 0.04, 0.7, MAT.steel, x, 0.73, 0, g, 0.008); }
-  rb(1.44, 0.05, 0.03, MAT.steel, 0, 0.72, -0.33, g, 0.008);
-  rb(0.4, 0.56, 0.5, MAT.pedestal, 0.5, 0.33, -0.08, g, 0.015);
-  for (let k = 0; k < 3; k++) { rb(0.38, 0.165, 0.012, MAT.white, 0.5, 0.15 + k * 0.18, 0.175, g, 0.006); rb(0.12, 0.012, 0.012, MAT.handle, 0.5, 0.215 + k * 0.18, 0.186, g, 0.004); }
+  rb(1.6, 0.04, 0.8, MAT.oak ||= M(0xE6CCA4, { roughness: 0.55 }), 0, 0.765, 0, g, 0.03);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(LEG ||= new THREE.CylinderGeometry(0.024, 0.015, 0.745, 14), MAT.legW ||= M(0xF7F6F2, { roughness: 0.45 }), 0.72 * sx, 0.372, 0.32 * sz, g);
+  rb(0.4, 0.5, 0.48, MAT.drawer ||= M(0xCDEBDD, { roughness: 0.65 }), 0.5, 0.3, -0.1, g, 0.045);
+  for (let k = 0; k < 2; k++) rb(0.14, 0.014, 0.014, MAT.handle, 0.5, 0.2 + k * 0.22, 0.145, g, 0.005);
   return g;
 }
 let chairSrc = null; // set by mount(): name -> Promise of the loaded model
 function chair(p, z, exec) { // ergonomic mesh chair with a headrest; exec = the director's tall leather one (models made in Blender)
   const g = new THREE.Group(); g.position.z = z; g.userData.solo = true; p.add(g);
-  if (chairSrc) chairSrc(exec ? 'exec_chair' : 'office_chair').then((o) => { const c = o.clone(); c.rotation.y = Math.PI; g.add(c); });
+  if (chairSrc) chairSrc(exec ? 'exec_chair' : 'office_chair').then((o) => { const c = o.clone(); c.rotation.y = Math.PI;
+    if (!exec) c.traverse((m) => { if (m.isMesh) { const one = !Array.isArray(m.material), ms = [].concat(m.material).map((x) => { const n = x.clone(); if ((n.metalness || 0) < 0.5 && n.color) { n.color.set(0xF5F3EE); n.roughness = 0.85; n.map = null; } return n; }); m.material = one ? ms[0] : ms; } }); // soft white seat (owner 2026-12-08)
+    g.add(c); });
   return g;
 }
 const IMAC = [0xB9CDE0, 0xC4DCC9, 0xE6C8CB, 0xD7DBDF, 0xE9DDB8, 0xD3C7E2, 0xEFCDB0];
@@ -445,7 +448,7 @@ export function mount(el, opts) {
   const cam = new THREE.PerspectiveCamera(35, 1, 0.05, 200); const HOME = new THREE.Vector3(14.2, 12.6, 15.2), HOMET = new THREE.Vector3(2.3, 0.9, 0);
   cam.position.copy(HOME);
   const ctl = new OrbitControls(cam, renderer.domElement);
-  Object.assign(ctl, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 5, maxDistance: 40, maxPolarAngle: 1.45, minPolarAngle: 0.2, autoRotate: true, autoRotateSpeed: 0.5, rotateSpeed: 0.7, zoomSpeed: 0.9 });
+  Object.assign(ctl, { enableDamping: true, dampingFactor: 0.08, enablePan: true, screenSpacePanning: true, zoomToCursor: true, minDistance: 1.2, maxDistance: 40, maxPolarAngle: 1.45, minPolarAngle: 0.2, autoRotate: true, autoRotateSpeed: 0.5, rotateSpeed: 0.7, zoomSpeed: 0.9 });
   ctl.target.copy(HOMET);
   const stopAuto = () => { ctl.autoRotate = false; };
   renderer.domElement.addEventListener('pointerdown', stopAuto);
@@ -523,7 +526,9 @@ export function mount(el, opts) {
       colors.forEach((cl, i) => { g.fillStyle = cl; g.beginPath(); g.ellipse(120 + i * 70, 180 + (i % 2) * 200, 150 - i * 20, 210 - i * 30, i * 0.6, 0, 7); g.fill(); }); });
     c.redraw(); rb(w + 0.08, h + 0.08, 0.05, MAT.black, x, y, 0.04, p, 0.01); mesh(new THREE.PlaneGeometry(w, h), M(0xffffff, { map: c.tex }), x, y, 0.068, p, false);
   };
-  art(front, 4.0, 2.5, 1.1, 1.5, ['#E8742A', '#F2B33D', '#1F2A30']);
+  { const lt = new THREE.TextureLoader().load('mark.png?8'); lt.colorSpace = THREE.SRGBColorSpace; lt.anisotropy = 8; // our logo on the wall (owner 2026-12-08)
+    rb(1.5, 1.5, 0.05, M(0xFFFFFF, { roughness: 0.4 }), 4.0, 2.4, 0.04, front, 0.03);
+    mesh(new THREE.PlaneGeometry(1.36, 1.36), new THREE.MeshBasicMaterial({ map: lt, toneMapped: false, transparent: true }), 4.0, 2.4, 0.068, front, false); }
   // windows with daylight on the right wall
   const sky = canvasTex(256, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9CC9F0'); gr.addColorStop(0.55, '#DCEEFF'); gr.addColorStop(0.56, '#B9C7C4'); gr.addColorStop(1, '#8FA29C'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(120,140,150,.55)'; for (let i = 0; i < 7; i++) g.fillRect(i * 38, h * 0.38 + (i % 3) * 22, 30, h * 0.2); }); sky.redraw();
@@ -552,7 +557,7 @@ export function mount(el, opts) {
     const [px, pz] = PODS[i >> 1], side = i % 2 ? 1 : -1;
     const g = new THREE.Group(); g.position.set(px, 0, pz + side * 0.42); g.rotation.y = side === 1 ? 0 : Math.PI; scene.add(g);
     desk(g);
-    const s = { id, g, chair: chair(g, 0.7), now: canvasTex(800, 473, screenNow), log: canvasTex(800, 473, screenLog) };
+    const s = { id, g, chair: chair(g, 0.7), now: canvasTex(800, 473, screenNow, SK), log: canvasTex(800, 473, screenLog, SK) };
     // the main screen (his work) straight in front of his eyes, the second one turned to him from the right
     s.screens = [monitor(g, 0, -0.2, 0, s.now.tex, 'imac', IMAC[i % IMAC.length]), monitor(g, 0.56, -0.1, -0.55, s.log.tex, 'studio')];
     keyboard(g, 0, 0.2); mouse(g, 0.3, 0.2);
@@ -566,7 +571,7 @@ export function mount(el, opts) {
 
   // the director's desk (real model loaded below) with his own monitors and a tall chair
   const dg = new THREE.Group(); dg.position.set(RC, 0, -3.55); dg.rotation.y = Math.PI; scene.add(dg); // his +z looks at the back wall: he sits at local +z, faces the office
-  const dir = { id: 'director', g: dg, now: canvasTex(800, 473, screenNow), log: canvasTex(800, 473, screenLog) };
+  const dir = { id: 'director', g: dg, now: canvasTex(800, 473, screenNow, SK), log: canvasTex(800, 473, screenLog, SK) };
   dir.screens = [monitor(dg, 0, -0.14, 0, dir.now.tex, 'studio'), monitor(dg, 0.62, -0.04, -0.55, dir.log.tex, 'studio')];
   keyboard(dg, 0, 0.42); mouse(dg, 0.3, 0.42);
   dir.chair = chair(dg, 0.85, true); seatUI(dir, dg, 0, 2.0, 0.85); addHit(dir, dg, 2.2, 2.6, 2.4, 0, 1.3, 0.4);
@@ -583,7 +588,7 @@ export function mount(el, opts) {
 
   // the assistant: fixes the program himself and hurries the others; his own room next to the director
   const ag = new THREE.Group(); ag.position.set(RC + 0.95, 0, 1.45); ag.rotation.y = Math.PI; scene.add(ag); desk(ag);
-  const asst = { id: 'assistant', g: ag, chair: chair(ag, 0.7), now: canvasTex(800, 473, screenNow), log: canvasTex(800, 473, screenLog) };
+  const asst = { id: 'assistant', g: ag, chair: chair(ag, 0.7), now: canvasTex(800, 473, screenNow, SK), log: canvasTex(800, 473, screenLog, SK) };
   asst.screens = [monitor(ag, 0, -0.2, 0, asst.now.tex, 'imac', 0xD3C7E2), monitor(ag, 0.56, -0.1, -0.55, asst.log.tex, 'studio')];
   keyboard(ag, 0, 0.2); mouse(ag, 0.3, 0.2); mesh(G.mug ||= new THREE.CylinderGeometry(0.04, 0.035, 0.1, 14), M(0xFFFFFF), -0.66, 0.83, 0.15, ag);
   seatUI(asst, ag, 0, 1.95, 0.7); addHit(asst, ag, 1.8, 2.6, 2.0, 0, 1.3, 0.4);
@@ -804,7 +809,10 @@ export function mount(el, opts) {
     flyTo(c.clone().addScaledVector(nrm, dist).add(new THREE.Vector3(0, 0.04, 0)), c);
   }
   const marks = (on, who) => { seats.forEach((x) => { x.sprite.visible = x.lamp.visible = x.halo.visible = on; if (x.person) x.person.root.visible = on || x !== who; x.chair.visible = on || x !== who; }); if (me) me.root.visible = on; meButtons && meButtons(); }; // in a close-up the camera sits in his place
+  const PR = Math.min(PHONE ? 1.25 : 2, devicePixelRatio);
+  const sharp = (s, on) => { if (!s || !s.now) return; s.now.setK(on ? 3 : SK); s.log.setK(on ? 2.6 : SK); renderer.setPixelRatio(on ? Math.min(2, devicePixelRatio) : PR); };
   function open(s) {
+    sharp(focus && focus.s, false); sharp(s, true);
     stopAuto(); marks(false, s); focus = { s, k: cam.aspect > 1.15 ? 2 : 0 };
     Object.assign(ctl, { minDistance: 0.3, maxDistance: 8 }); view(s, focus.k);
     ui.style.display = 'flex'; bSwap.style.display = focus.k === 2 ? 'none' : ''; bSwap.textContent = 'Журнал ›'; bTask.style.display = (s.id === 'director' && onTask) || (s.id === 'assistant' && onChat) ? '' : 'none'; bTask.textContent = s.id === 'assistant' ? '💬 Написать' : '✎ Задание';
@@ -818,11 +826,11 @@ export function mount(el, opts) {
     flyTo(c.clone().addScaledVector(n, dist), c);
   }
   function openTv(t) {
-    stopAuto(); marks(false, null); focus = { tv: t }; Object.assign(ctl, { minDistance: 0.3, maxDistance: 12 }); viewTv(t);
+    stopAuto(); marks(false, null); renderer.setPixelRatio(Math.min(2, devicePixelRatio)); focus = { tv: t }; Object.assign(ctl, { minDistance: 0.3, maxDistance: 12 }); viewTv(t);
     ui.style.display = 'flex'; bSwap.style.display = t.pages > 1 ? '' : 'none'; bSwap.textContent = 'Дальше ›'; bTask.style.display = 'none';
     drawBoard(t.b); const h = el.querySelector('.of3h'); if (h) h.style.opacity = 0;
   }
-  function close() { box.style.display = 'none'; focus = null; marks(true); ui.style.display = 'none'; if (meOn && me) { Object.assign(ctl, { minDistance: 2, maxDistance: 12 }); follow(); return; } Object.assign(ctl, { minDistance: 5, maxDistance: 40 }); flyTo(HOME.clone(), HOMET.clone(), 1.2); }
+  function close() { box.style.display = 'none'; if (focus) { sharp(focus.s, false); if (focus.tv) renderer.setPixelRatio(PR); } focus = null; marks(true); ui.style.display = 'none'; if (meOn && me) { Object.assign(ctl, { minDistance: 2, maxDistance: 12 }); follow(); return; } Object.assign(ctl, { minDistance: 1.2, maxDistance: 40 }); flyTo(HOME.clone(), HOMET.clone(), 1.2); }
   bBack.onclick = close;
   bSwap.onclick = () => { if (!focus) return; if (focus.tv) { bPage = (bPage + 1) % focus.tv.pages; pageAt = performance.now() + 12000; drawBoard(focus.tv.b); return; } focus.k = focus.k ? 0 : 1; bSwap.textContent = focus.k ? '‹ Сейчас' : 'Журнал ›'; view(focus.s, focus.k); };
 
@@ -864,15 +872,40 @@ export function mount(el, opts) {
     root.position.set(2.0, 0, 4.4); root.rotation.y = Math.PI; scene.add(root); P.play('idle'); shadowsDirty = true; return P;
   }
   function follow() { const p = me.root.position; flyTo(new THREE.Vector3(p.x + 2.6, 4.2, p.z + 5.2), new THREE.Vector3(p.x, 1.1, p.z), 1.0); }
+  const joy = document.createElement('div'), knob = document.createElement('div'), jv = { x: 0, y: 0, on: false };
+  joy.style.cssText = 'position:absolute;left:50%;bottom:18px;width:116px;height:116px;margin-left:-58px;border-radius:50%;background:rgba(255,255,255,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 26px -10px rgba(0,0,0,.35),inset 0 0 0 2px rgba(20,179,125,.35);z-index:4;display:none;touch-action:none';
+  knob.style.cssText = 'position:absolute;left:33px;top:33px;width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,#3DDC97,#14B37D);box-shadow:0 6px 14px -4px rgba(20,179,125,.8);pointer-events:none';
+  joy.appendChild(knob); el.appendChild(joy);
+  const joyMove = (e) => { const r = joy.getBoundingClientRect(); let x = (e.clientX - r.left - 58) / 44, y = (e.clientY - r.top - 58) / 44; const L = Math.hypot(x, y); if (L > 1) { x /= L; y /= L; }
+    jv.x = x; jv.y = y; knob.style.transform = `translate(${x * 40}px,${y * 40}px)`; };
+  joy.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); joy.setPointerCapture(e.pointerId); jv.on = true; if (me) me.walk = null; joyMove(e); });
+  joy.addEventListener('pointermove', (e) => { if (jv.on) { e.stopPropagation(); joyMove(e); } });
+  const joyEnd = (e) => { jv.on = false; jv.x = jv.y = 0; knob.style.transform = ''; if (me && !me.walk) me.play('idle'); meButtons(); };
+  joy.addEventListener('pointerup', joyEnd); joy.addEventListener('pointercancel', joyEnd);
+  const fwd = new THREE.Vector3(), rgt = new THREE.Vector3(), nxt = new THREE.Vector3();
+  function joyStep(dt) { // forward = away from the camera; he turns where he goes; through the doors into the rooms
+    const m = Math.hypot(jv.x, jv.y); if (m < 0.15) { if (me.cur === me.acts.walk && !me.walk) me.play('idle'); return; }
+    fwd.copy(ctl.target).sub(cam.position); fwd.y = 0; fwd.normalize(); rgt.set(-fwd.z, 0, fwd.x);
+    const d = nxt.copy(fwd).multiplyScalar(-jv.y).addScaledVector(rgt, jv.x).normalize(), r = me.root.position, ox = r.x, oz = r.z, v = 1.25 * Math.min(1, m) * dt;
+    nxt.set(r.x + d.x * v, 0, r.z + d.z * v); const from = roomOf(r), to = roomOf(nxt);
+    const door = to !== from && Object.values(DOORS).some((q) => Math.abs(nxt.z - q.z) < 0.55 && Math.abs(nxt.x - q.x) < 0.8);
+    clampTo(nxt, door ? to : from); r.x = nxt.x; r.z = nxt.z;
+    let a = Math.atan2(d.x, d.z) - me.root.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); me.root.rotation.y += a * Math.min(1, dt * 8);
+    me.play('walk'); meNear = null;
+    if (!fly && !focus) { cam.position.x += r.x - ox; cam.position.z += r.z - oz; ctl.target.set(r.x, 1.1, r.z); } walkShadow = true;
+    if (!cup && r.distanceTo(COFFEE.pos) < 1.3) meButtons();
+    const s = seats.find((x) => x.person && x.person.root.position.distanceTo(r) < 1.5); if (s) { meNear = s; meButtons(); }
+  }
   function meButtons() {
     const show = (b, on) => { b.style.display = on ? '' : 'none'; };
+    joy.style.display = meOn && me && !focus ? 'block' : 'none'; hint.style.bottom = meOn && !focus ? '146px' : '16px';
     show(bWalk, !meOn && !focus); show(bOut, meOn && !focus); show(bCoffee, meOn && !focus && !cup && me && !me.walk && me.root.position.distanceTo(COFFEE.pos) < 1.3);
     show(bGive, meOn && !focus && !!cup && !!meNear && !me.walk); show(bScreen, meOn && !focus && !!meNear && !me.walk);
   }
   bWalk.onclick = async () => { if (meLoading) return; stopAuto(); meOn = true; bWalk.textContent = '…';
     try { me = me || await (meLoading = loadMe()); } catch (e) { meOn = false; oops('вы', e); } meLoading = null; bWalk.textContent = '🚶 Войти в офис';
-    if (!me) return; me.root.visible = true; Object.assign(ctl, { minDistance: 2, maxDistance: 12 }); follow(); say('Нажмите на пол, чтобы идти. Нажмите на сотрудника, чтобы подойти к нему. Кофемашина — у левой стены.', 6000); meButtons(); };
-  bOut.onclick = () => { meOn = false; meNear = null; meButtons(); Object.assign(ctl, { minDistance: 5, maxDistance: 40 }); flyTo(HOME.clone(), HOMET.clone(), 1.2); };
+    if (!me) return; me.root.visible = true; Object.assign(ctl, { minDistance: 2, maxDistance: 12 }); follow(); say('Ведите зелёный кружок внизу: вперёд — идёт вперёд, назад — назад. Можно и просто нажать на пол или на сотрудника.', 6000); meButtons(); };
+  bOut.onclick = () => { meOn = false; meNear = null; meButtons(); Object.assign(ctl, { minDistance: 1.2, maxDistance: 40 }); flyTo(HOME.clone(), HOMET.clone(), 1.2); };
   function meGo(target, near) { const pts = meRoute(me.root.position.clone(), target); me.walk = { pts, k: 0 }; meNear = near || null; me.play('walk'); meButtons(); }
   function meStep(dt) { const w = me.walk, t = w.pts[w.k], r = me.root.position, dx = t.x - r.x, dz = t.z - r.z, L = Math.hypot(dx, dz), v = 0.99 * dt, ox = r.x, oz = r.z;
     if (L > 0.02) { let d = Math.atan2(dx, dz) - me.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); me.root.rotation.y += d * Math.min(1, dt * 7); }
@@ -982,7 +1015,7 @@ export function mount(el, opts) {
       else if (s.id === 'assistant' && P.at === 'desk' && now > nextFit && !(focus && focus.s === s) && (!s.a || s.a.state === 'wait')) { nextFit = now + 120000 + Math.random() * 90000; walkTo(P, s, FIT); }
       else if (P.base === 'sit' && P.cur === P.acts.sit && P.root.visible && P.arms[0][0]) work(P, s, T, i);
     });
-    if (me) { try { me.mixer.update(dt); if (me.walk) meStep(dt); } catch (e) { me.walk = null; oops('прогулка', e); } }
+    if (me) { try { me.mixer.update(dt); if (me.walk) meStep(dt); else if (meOn && !focus) joyStep(dt); } catch (e) { me.walk = null; oops('прогулка', e); } }
     if (hintT && now > hintT) { hintT = 0; hint.style.display = 'none'; }
     if (seats.length && seats.every((x) => !x.person || x.person.at !== undefined)) coffeeBreak(now);
     // live screens: one worker's monitor at a time (each every ~3 s), the one in a close-up 4 times a second, the big wall turns its page every 10 s
