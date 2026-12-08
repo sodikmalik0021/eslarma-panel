@@ -383,9 +383,9 @@ function screenLog(g, w, h, a) { // right monitor: his last actions
   }
 }
 function nameTag(g, w, h, a) {
-  rr(g, 10, 22, w - 20, 100, 50); g.fillStyle = 'rgba(255,255,255,.97)'; g.shadowColor = 'rgba(16,70,50,.28)'; g.shadowBlur = 16; g.fill(); g.shadowBlur = 0;
+  rr(g, 10, 22, w - 20, 100, 50); g.fillStyle = 'rgba(15,42,34,.92)'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 16; g.fill(); g.shadowBlur = 0;
   g.fillStyle = COL[a.state] || COL.wait; g.beginPath(); g.arc(62, 72, 17, 0, 7); g.fill();
-  g.fillStyle = '#13211B'; g.font = `800 40px ${FONT}`; g.fillText(cut(g, a.name, w - 130), 96, 86);
+  g.fillStyle = '#F3EBD8'; g.font = `700 40px ${FONT}`; g.fillText(cut(g, a.name, w - 130), 96, 86);
 }
 function woodTex() {
   const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d');
@@ -545,7 +545,7 @@ export function mount(el, opts) {
     s.lamp = mesh(G.lamp ||= new THREE.SphereGeometry(0.09, 16, 12), lampMat(), x, y, z, parent, false);
     s.halo = mesh(G.halo ||= new THREE.RingGeometry(0.12, 0.16, 28), new THREE.MeshBasicMaterial({ color: 0x9AA8A2, transparent: true, opacity: 0.45, side: THREE.DoubleSide }), x, y, z, parent, false);
     s.tag = canvasTex(560, 140, nameTag);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: s.tag.tex, depthTest: false, transparent: true })); sp.scale.set(1.6, 0.4, 1); sp.position.set(x, y + 0.37, z); sp.renderOrder = 5; parent.add(sp); s.sprite = sp;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: s.tag.tex, depthTest: false, transparent: true })); sp.scale.set(1.05, 0.26, 1); sp.position.set(x, y + 0.3, z); sp.renderOrder = 5; parent.add(sp); s.sprite = sp;
   }
   function addHit(s, parent, w, h, d, x, y, z) { const m = mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }), x, y, z, parent, false); m.userData.s = s; picks.push(m); return m; }
   ORDER.forEach((id, i) => {
@@ -553,8 +553,9 @@ export function mount(el, opts) {
     const g = new THREE.Group(); g.position.set(px, 0, pz + side * 0.42); g.rotation.y = side === 1 ? 0 : Math.PI; scene.add(g);
     desk(g);
     const s = { id, g, chair: chair(g, 0.7), now: canvasTex(800, 473, screenNow), log: canvasTex(800, 473, screenLog) };
-    s.screens = [monitor(g, -0.355, -0.18, 0.1, s.now.tex, 'imac', IMAC[i % IMAC.length]), monitor(g, 0.355, -0.18, -0.1, s.log.tex, 'studio')];
-    keyboard(g, -0.06, 0.2); mouse(g, 0.26, 0.2);
+    // the main screen (his work) straight in front of his eyes, the second one turned to him from the right
+    s.screens = [monitor(g, 0, -0.2, 0, s.now.tex, 'imac', IMAC[i % IMAC.length]), monitor(g, 0.56, -0.1, -0.55, s.log.tex, 'studio')];
+    keyboard(g, 0, 0.2); mouse(g, 0.3, 0.2);
     if (i % 3 === 0) mesh(G.mug ||= new THREE.CylinderGeometry(0.04, 0.035, 0.1, 14), M(0xFFFFFF), -0.66, 0.83, 0.15, g);
     seatUI(s, g, 0, 1.95, 0.7);
     addHit(s, g, 1.8, 2.6, 2.0, 0, 1.3, 0.4);
@@ -566,8 +567,8 @@ export function mount(el, opts) {
   // the director's desk (real model loaded below) with his own monitors and a tall chair
   const dg = new THREE.Group(); dg.position.set(RC, 0, -3.55); dg.rotation.y = Math.PI; scene.add(dg); // his +z looks at the back wall: he sits at local +z, faces the office
   const dir = { id: 'director', g: dg, now: canvasTex(800, 473, screenNow), log: canvasTex(800, 473, screenLog) };
-  dir.screens = [monitor(dg, -0.37, -0.12, 0.12, dir.now.tex, 'studio'), monitor(dg, 0.37, -0.12, -0.12, dir.log.tex, 'studio')];
-  keyboard(dg, -0.06, 0.42); mouse(dg, 0.26, 0.42);
+  dir.screens = [monitor(dg, 0, -0.14, 0, dir.now.tex, 'studio'), monitor(dg, 0.62, -0.04, -0.55, dir.log.tex, 'studio')];
+  keyboard(dg, 0, 0.42); mouse(dg, 0.3, 0.42);
   dir.chair = chair(dg, 0.85, true); seatUI(dir, dg, 0, 2.0, 0.85); addHit(dir, dg, 2.2, 2.6, 2.4, 0, 1.3, 0.4);
   dir.deskSpot = { parent: dg, pos: new THREE.Vector3(0, 0, 0.78), rot: Math.PI };
   seats.push(dir);
@@ -583,8 +584,8 @@ export function mount(el, opts) {
   // the assistant: fixes the program himself and hurries the others; his own room next to the director
   const ag = new THREE.Group(); ag.position.set(RC + 0.95, 0, 1.45); ag.rotation.y = Math.PI; scene.add(ag); desk(ag);
   const asst = { id: 'assistant', g: ag, chair: chair(ag, 0.7), now: canvasTex(800, 473, screenNow), log: canvasTex(800, 473, screenLog) };
-  asst.screens = [monitor(ag, -0.355, -0.18, 0.1, asst.now.tex, 'imac', 0xD3C7E2), monitor(ag, 0.355, -0.18, -0.1, asst.log.tex, 'studio')];
-  keyboard(ag, -0.06, 0.2); mouse(ag, 0.26, 0.2); mesh(G.mug ||= new THREE.CylinderGeometry(0.04, 0.035, 0.1, 14), M(0xFFFFFF), -0.66, 0.83, 0.15, ag);
+  asst.screens = [monitor(ag, 0, -0.2, 0, asst.now.tex, 'imac', 0xD3C7E2), monitor(ag, 0.56, -0.1, -0.55, asst.log.tex, 'studio')];
+  keyboard(ag, 0, 0.2); mouse(ag, 0.3, 0.2); mesh(G.mug ||= new THREE.CylinderGeometry(0.04, 0.035, 0.1, 14), M(0xFFFFFF), -0.66, 0.83, 0.15, ag);
   seatUI(asst, ag, 0, 1.95, 0.7); addHit(asst, ag, 1.8, 2.6, 2.0, 0, 1.3, 0.4);
   asst.deskSpot = { parent: ag, pos: new THREE.Vector3(0, 0, 0.6), rot: Math.PI };
   seats.push(asst);
@@ -933,7 +934,7 @@ export function mount(el, opts) {
     fo.getWorldPosition(_b); ha.getWorldPosition(_c);
     aim(fo, _c.sub(_b).normalize(), _d.copy(T).sub(_b).normalize());
   }
-  const KEYS = [new THREE.Vector3(-0.13, 0.86, 0.255), new THREE.Vector3(0.01, 0.86, 0.255)], MOUSE = new THREE.Vector3(0.26, 0.83, 0.27);
+  const KEYS = [new THREE.Vector3(-0.07, 0.86, 0.255), new THREE.Vector3(0.07, 0.86, 0.255)], MOUSE = new THREE.Vector3(0.3, 0.83, 0.27);
   const tL = new THREE.Vector3(), tR = new THREE.Vector3(), pole = new THREE.Vector3(), _f = new THREE.Vector3(), _o = new THREE.Vector3(), _s = new THREE.Vector3(), _t = new THREE.Vector3();
   function work(P, s, T, i) {
     P.root.updateMatrixWorld(true);
