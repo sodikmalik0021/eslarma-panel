@@ -348,7 +348,7 @@ h3{font:600 20px/1.25 -apple-system,BlinkMacSystemFont,"SF Pro Display",system-u
 a{color:var(--blue)}
 /* large-title header, like iOS */
 header{position:relative!important;background:var(--bg)!important;backdrop-filter:none!important;border:0!important;box-shadow:none!important}
-header .wrap{padding-top:calc(14px + env(safe-area-inset-top))!important;padding-bottom:6px!important}
+header .wrap{padding-top:8px!important;padding-bottom:6px!important}
 header h1#vt{font-size:34px!important;font-weight:800!important;letter-spacing:-.025em!important;color:var(--text)!important}
 header .sub,#greet{color:var(--muted)!important;font-weight:600;font-size:15px!important}
 #reload{background:#fff!important;border:0!important;color:var(--green)!important;box-shadow:var(--shadow)!important;border-radius:50%!important;width:44px!important;height:44px!important}
@@ -416,7 +416,7 @@ input:focus,textarea:focus{box-shadow:0 0 0 3px rgba(20,179,125,.3)!important;ou
 .msg{background:#E9E9EB!important;color:var(--text)!important}
 .msg.u{background:#007AFF!important;color:#fff!important}
 /* iOS tab bar, the office in the middle */
-nav{background:rgba(255,255,255,.82)!important;backdrop-filter:saturate(180%) blur(24px)!important;-webkit-backdrop-filter:saturate(180%) blur(24px)!important;border:.5px solid rgba(0,0,0,.06)!important;box-shadow:0 18px 40px -18px rgba(0,0,0,.35)!important;width:min(440px,calc(100% - 24px))!important;border-radius:30px!important}
+nav{background:rgba(255,255,255,.97)!important;backdrop-filter:saturate(180%) blur(24px)!important;-webkit-backdrop-filter:saturate(180%) blur(24px)!important;border:.5px solid rgba(0,0,0,.06)!important;box-shadow:0 18px 40px -18px rgba(0,0,0,.35)!important;width:min(440px,calc(100% - 24px))!important;border-radius:30px!important}
 nav .wrap{grid-template-columns:repeat(5,1fr)!important;padding:8px!important}
 nav button[data-v=mode]{display:grid!important}
 nav button{color:#8E8E93!important;height:52px!important;min-height:52px!important;border-radius:20px!important}
@@ -446,7 +446,7 @@ dialog::backdrop,.hsheet{background:rgba(0,0,0,.32)!important}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
 </head>
-<body data-build="1796726153">
+<body data-build="1796726795">
 <script>/* safety net: even if the main code fails, the phone picks up a fixed version by itself */
 (function(){var b=document.body.dataset.build;function chk(){fetch('index.html?'+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/data-build="(\d+)"/);if(m&&+m[1]>+b&&!sessionStorage['up'+m[1]]){sessionStorage['up'+m[1]]=1;location.replace(location.pathname+'?'+Date.now())}}).catch(function(){})}chk();setInterval(chk,120000)})();</script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
