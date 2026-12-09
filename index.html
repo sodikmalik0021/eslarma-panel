@@ -446,7 +446,7 @@ dialog::backdrop,.hsheet{background:rgba(0,0,0,.32)!important}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
 </head>
-<body data-build="1796729602">
+<body data-build="1796814635">
 <script>/* safety net: even if the main code fails, the phone picks up a fixed version by itself */
 (function(){var b=document.body.dataset.build;function chk(){fetch('index.html?'+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/data-build="(\d+)"/);if(m&&+m[1]>+b&&!sessionStorage['up'+m[1]]){sessionStorage['up'+m[1]]=1;location.replace(location.pathname+'?'+Date.now())}}).catch(function(){})}chk();setInterval(chk,120000)})();</script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -497,6 +497,7 @@ dialog::backdrop,.hsheet{background:rgba(0,0,0,.32)!important}
       <div class="tabs" id="wkt" role="tablist"><button class="on" data-r="7" role="tab">Неделя</button><button data-r="30" role="tab">Месяц</button><button data-r="0" role="tab">Всё</button></div>
       <div id="wk"></div></div>
     <button class="card tipc" id="tipc" type="button"><span class="tic"><svg class="i"><use href="#i-spark"/></svg></span><span class="tx"><b>Совет агента</b><span id="tipt">Собираю статистику…</span></span></button>
+    <button class="card tipc" id="dsgc" type="button" style="margin-top:12px;background:#fff!important;color:var(--text)!important"><span class="tic" style="background:linear-gradient(135deg,#FF6482,#AF52DE)!important"><svg class="i"><use href="#i-brush"/></svg></span><span class="tx"><b style="color:var(--text)!important">Дизайнер</b><span style="color:var(--muted)!important">Скажите, что не так с картинами, — он исправит</span></span></button>
     <h3 class="ap" id="waith">Ждут вашего решения</h3>
     <div class="card list ap" id="wait"></div>
   </section>
@@ -540,6 +541,13 @@ dialog::backdrop,.hsheet{background:rgba(0,0,0,.32)!important}
     <div class="card list" id="clist" style="margin-top:10px"></div>
   </section>
 
+  <section class="view" id="v-design">
+    <h2>Дизайнер</h2>
+    <p class="help" style="margin-top:-4px">Он отвечает за картины в роликах. Напишите или надиктуйте (микрофон на клавиатуре), что не так: он учтёт это во всех следующих роликах.</p>
+    <form class="card add" id="wishf"><textarea id="wish" rows="4" maxlength="600" placeholder="Например: лица крупно не рисуй, люди должны двигаться, картинка должна показывать слова" aria-label="Замечание дизайнеру" style="min-height:110px;resize:vertical"></textarea><button class="btn main" type="submit">Отправить дизайнеру</button></form>
+    <h3>Что он сейчас учитывает</h3>
+    <div class="card" style="padding:14px 16px"><div class="help" id="wishes" style="padding:0">Пока замечаний нет.</div></div>
+  </section>
   <section class="view" id="v-mode">
     <h2>Управление <button class="tip" type="button" data-tip="mode" aria-label="Подсказка"><i>!</i></button></h2>
     <div class="seg">
@@ -548,8 +556,7 @@ dialog::backdrop,.hsheet{background:rgba(0,0,0,.32)!important}
     </div>
     
     <h3 hidden>Стиль картин <button class="tip" type="button" data-tip="style" aria-label="Подсказка"><i>!</i></button></h3><div class="chips" id="styles" hidden></div>
-    <h3>Пожелания к картинам <button class="tip" type="button" data-tip="wish" aria-label="Подсказка"><i>!</i></button></h3>
-    <form class="card add" id="wishf"><input id="wish" maxlength="200" placeholder="Например: больше природы, меньше людей" aria-label="Пожелание"><button class="btn" type="submit">Добавить</button><div class="help" id="wishes" style="padding:0"></div></form>
+
     <h3>Производство</h3>
     <button class="btn" id="make">Запустить производство сейчас</button>
     <h3>Работа программы</h3><div class="card list" id="runs"></div>
@@ -687,8 +694,8 @@ function draw(){
   const SN={watercolor:'Акварель',oil:'Масло',gouache:'Гуашь',miniature:'Восточная миниатюра',cinematic:'Кино',pencil:'Карандаш'};
   $('#styles').innerHTML=Object.entries(SN).map(([k,v])=>`<button class="${d.style===k?'on':''}" aria-pressed="${d.style===k}" data-s="${k}">${v}</button>`).join('');
   $('#styles').querySelectorAll('button').forEach(b=>b.onclick=()=>send('style',b.dataset.s,'Стиль следующих роликов: '+SN[b.dataset.s]));
-  $('#wishes').innerHTML=(d.wishes||[]).map(w=>'• '+esc(w)).join('<br>')+((d.wishes||[]).length?'<br><button type="button" class="btn" id="wc" style="margin-top:8px">Очистить пожелания</button>':'');
-  if($('#wc'))$('#wc').onclick=()=>send('wishclear','','Пожелания очищены');
+  $('#wishes').innerHTML=(d.wishes||[]).length?(d.wishes||[]).map(w=>'• '+esc(w)).join('<br>')+'<br><button type="button" class="btn" id="wc" style="margin-top:10px">Очистить все замечания</button>':'Пока замечаний нет.';
+  if($('#wc'))$('#wc').onclick=()=>send('wishclear','','Замечания очищены');
   comps2();
   follow();
   if(d.pending)$('#upd').textContent='Выполняю ваши команды: '+d.pending}
@@ -841,7 +848,7 @@ function comps2(){const c=(D||{}).competitors||{},L=[];try{L.push(...JSON.parse(
   const all=[...(c.analysis||[]),...L.filter(x=>!(c.analysis||[]).some(y=>y.text===x.text))];
   list('#clist',all.map((x,n)=>`<button class="row" data-c="${n}"><span class="main"><span class="t">${esc(x.name?'@'+x.name.replace(/^@/,''):'Разбор ролика')}</span><span class="m">${date(x.at)}${x.views?' · 👁 '+fmt(x.views):''}${x.likes?' · ❤ '+fmt(x.likes):''}</span></span><span class="chev"><svg class="i"><use href="#i-right"/></svg></span></button>`).join('')+(c.accounts||[]).map(x=>`<a class="row" href="https://www.instagram.com/${esc(x)}/" target="_blank" rel="noopener"><span class="main"><span class="t">@${esc(x)}</span><span class="m">аккаунт сохранён, ждёт ссылок</span></span><span class="chev"><svg class="i"><use href="#i-right"/></svg></span></a>`).join(''),'Пока пусто');
   $('#clist').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>pop('Разбор конкурента',`<div style="white-space:pre-wrap">${esc(all[b.dataset.c].text)}</div>`))}
-$('#wishf').onsubmit=async e=>{e.preventDefault();const w=$('#wish').value.trim();if(w.length>2&&await send('wish',w,'Учту в следующих роликах'))$('#wish').value=''};
+$('#wishf').onsubmit=async e=>{e.preventDefault();const w=$('#wish').value.trim();if(w.length>2&&await api('design',w,{fn:'eslarma-help'}).then(()=>{toast('Дизайнер получил замечание: учтёт в следующих роликах');return true}).catch(e=>{fail(e);return false})){$('#wish').value='';D&&(D.wishes=[...(D.wishes||[]),w].slice(-20));$('#wishes').innerHTML=(D.wishes||[]).map(x=>'• '+esc(x)).join('<br>')+'<br><button type="button" class="btn" id="wc" style="margin-top:10px">Очистить все замечания</button>';$('#wc').onclick=()=>send('wishclear','','Замечания очищены')}};
 $('#refresh').onclick=()=>send('growth','','Собираю статистику, 2–3 минуты');
 talk();
 const TIPS={now:['Сейчас','Готовы к выходу — выйдут в ближайший слот.\nЖдут вас — только в режиме «С одобрением».\nИсходных видео — речи домлы, из которых сделаем ролики.\nВышло — уже в Instagram.\nНажмите на цифру, чтобы увидеть список.'],
@@ -849,7 +856,7 @@ new:['Новое видео домлы','Вставьте ссылку на ро
 wait:['Ждут вашего решения','В режиме «С одобрением» готовый ролик появится здесь: посмотреть, выпустить, переделать или отклонить. В режиме «Автоматически» ролики выходят сами.'],
 ai:['AI-агент','На кнопки и ссылки отвечает сразу, на свои вопросы — за 1–2 минуты.\nСтиль, пожелания, ссылки, переделку выполняет сам. Выпустить, отклонить или сменить режим — после вашей кнопки.\nВолны внизу — говорить голосом, динамик под ответом — прочитать вслух.\nПопросите изменить программу: дизайн сайта, субтитры, картины, движение. Простое сделает сразу, для сложного подготовит код, проверит и даст кнопку «Применить». Любое изменение можно вернуть.\nМодель бесплатная, важное проверяйте.'],
 mode:['Управление','Автоматически — программа выпускает ролики сама. С одобрением — сначала вам. Режим меняется за 1–2 минуты.'],
-style:['Стиль картин','Подействует со следующих роликов.'],wish:['Пожелания','Например: больше природы, меньше людей. Программа учтёт до 6 последних пожеланий.'],
+style:['Стиль картин','Подействует со следующих роликов.'],wish:['Дизайнер','Программа учитывает до 20 последних замечаний во всех следующих роликах.'],
 grow:['Рост','Нажмите на любую кнопку: откроются подробности. Данные обновляются сами в 08:35 и 21:35.'],
 comp:['Конкуренты','Ссылка на ролик или видео с телефона (до 18 МБ): ИИ посмотрит само видео и скажет, что взять нам.\nНазвание аккаунта: программа его запомнит, но сам список роликов Instagram не открывает, нужны ссылки.']};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tip]');if(b){e.preventDefault();pop(TIPS[b.dataset.tip][0],`<div style="white-space:pre-line;padding:4px">${TIPS[b.dataset.tip][1]}</div>${b.dataset.tip==='ai'?`<button class="btn main" id="aik" style="margin-top:12px">${D?.ai?'Заменить ключ голоса':'Подключить живой голос'}</button>`:''}`);if($('#aik'))$('#aik').onclick=aiKey}});
@@ -868,7 +875,7 @@ $('#reload').onclick=async()=>{const b=$('#reload');b.disabled=true;b.style.anim
   try{const h=await(await fetch('index.html?'+Date.now(),{cache:'no-store'})).text();const v=s=>(s.match(/data-build="([^"]+)"/)||[])[1];if(v(h)&&v(h)!==document.body.dataset.build){const g=await navigator.serviceWorker?.getRegistration();await g?.update();location.replace(location.pathname+'?'+Date.now());return}}catch{}
   const ok=await load();b.disabled=false;b.style.animation='';toast(ok?'Данные обновлены':'Не получилось обновить, нет связи')};$('#out').onclick=()=>{keep(null);show()};
 
-const VT={home:['Статистика','now'],queue:['Очередь',''],ai:['AI-агент','ai'],grow:['Рост','grow'],office:['Офис',''],mode:['Управление','mode']};
+const VT={design:['Дизайнер','wish'],home:['Статистика','now'],queue:['Очередь',''],ai:['AI-агент','ai'],grow:['Рост','grow'],office:['Офис',''],mode:['Управление','mode']};
 const AGI={director:'team',lectures:'film',zikr:'moon',painter:'brush',qa:'check',captions:'pen',publisher:'share',analyst:'eye',strategist:'chart',doctor:'tool',reporter:'doc'};
 const AGS={ok:['Работает','#12A36F'],work:['Занят делом','#12A36F'],warn:['Нужно внимание','#C77700'],err:['Не может работать','#E5484D'],wait:['Ждёт данных','#93A19B']};
 const ago=s=>{if(!s)return'';const m=Math.round((Date.now()-new Date(s))/60000);return m<1?'только что':m<60?m+' мин назад':m<2880?Math.round(m/60)+' ч назад':Math.round(m/1440)+' дн назад'};
@@ -889,7 +896,7 @@ function ofc(){const o=D&&D.office;if(!o){$('#ofg').innerHTML='<div class="empty
 let O3=null,O3p=null;
 const agInfo=a=>{const[st,c]=AGS[a.state]||AGS.wait;return '<div class="ag" style="--c:'+c+';box-shadow:none;padding:0"><div class="agt"><span class="agi"><svg class="i"><use href="#i-'+(AGI[a.id]||'spark')+'"/></svg></span><span class="agn"><b>'+esc(a.name)+'</b><span>'+esc(a.role)+'</span></span></div><div style="display:flex;justify-content:space-between;align-items:center"><span class="ags">'+st+'</span><span class="aga">'+(a.at?esc(ago(a.at)):'')+'</span></div>'+(a.line?'<div class="agl">'+esc(a.line)+'</div>':'')+'</div>'};
 function of3d(o){if(!$('#v-office').classList.contains('on'))return;if(O3){O3.update(o,D);return}if(O3p)return;
-  O3p=import('./office3d.js?b='+document.body.dataset.build).then(m=>{O3=m.mount($('#of3'),{task:t=>{send('task',t,'Задание принято, директор раздаст его сотрудникам.');helpOpen();$('#hst').value='Задание директору: '+t;$('#hsf').requestSubmit()},chat:()=>helpOpen()});if(D&&D.office)O3.update(D.office,D);
+  O3p=import('./office3d.js?b='+document.body.dataset.build).then(m=>{O3=m.mount($('#of3'),{design:()=>go('design'),task:t=>{send('task',t,'Задание принято, директор раздаст его сотрудникам.');helpOpen();$('#hst').value='Задание директору: '+t;$('#hsf').requestSubmit()},chat:()=>helpOpen()});if(D&&D.office)O3.update(D.office,D);
     $('#ofin').onclick=()=>O3.zoom(.8);$('#ofout').onclick=()=>O3.zoom(1.25);
     $('#offs').onclick=()=>{$('#of3').classList.toggle('fs');setTimeout(O3.resize,30)};
     setTimeout(()=>$('#of3h').style.opacity=0,6000)}).catch(e=>{O3p=null;console.error(e);$('#of3h').textContent='3D не загрузился, проверьте интернет'})}
@@ -898,7 +905,7 @@ async function helpLoad(){if($('#hsl .hsw'))return;try{const r=await api('chat',
   L.innerHTML=((r.chat||[]).map(m=>'<div class="msg '+(m.role==='user'?'u':'a')+'">'+esc(m.text)+'</div>').join('')+(r.busy?'<div class="msg a">🔧 Чиню в фоне — напишу сюда, когда закончу.</div>':''))||'<div class="msg a">Здравствуйте! Напишите, что не так или что исправить. Я сам найду причину, починю и расскажу, что сделал.</div>';
   if(end||helpLoad.first){L.scrollTop=L.scrollHeight;helpLoad.first=0}$('#hsst').textContent=r.busy?'работает…':'на месте'}catch(e){$('#hsst').textContent='нет связи, повторю'}}
 function helpOpen(){$('#hs').hidden=false;helpLoad.first=1;helpLoad();clearInterval(helpOpen.t);helpOpen.t=setInterval(()=>{if($('#hs').hidden)return clearInterval(helpOpen.t);helpLoad()},6000)}
-function go(v){$('nav [data-v='+v+']').click()}
+function go(v){const b=$('nav [data-v='+v+']');if(b)return b.click();document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));try{title(v)}catch(e){}scrollTo({top:0})}
 function title(v){const[t,tip]=VT[v]||VT.home;$('#vt').firstChild.textContent=t+' ';$('#vtip').hidden=!tip;if(tip)$('#vtip').dataset.tip=tip}
 function greet(){const hr=new Date().getHours();$('#greet').textContent=hr<5?'Доброй ночи':hr<12?'Доброе утро':hr<18?'Добрый день':'Добрый вечер'}
 greet();setInterval(greet,600000);
@@ -910,7 +917,7 @@ $('#hsx').onclick=()=>{$('#hs').hidden=true};$('#hs').onclick=e=>{if(e.target.id
 $('#hsf').onsubmit=async e=>{e.preventDefault();const t=$('#hst').value.trim();if(t.length<2)return;$('#hst').value='';const L=$('#hsl');
   L.insertAdjacentHTML('beforeend','<div class="msg u">'+esc(t)+'</div><div class="msg a hsw">Думаю…</div>');L.scrollTop=L.scrollHeight;const w=L.querySelector('.hsw:last-child');
   try{const r=await api('say',t,{fn:'eslarma-help'});w.classList.remove('hsw');w.textContent=r.reply||'Готово.';if(r.fixing)$('#hsst').textContent='работает…'}catch(_){w.classList.remove('hsw');w.textContent='Не отправилось. Проверьте интернет и отправьте ещё раз.';$('#hst').value=t}L.scrollTop=L.scrollHeight};
-$('#me').onclick=()=>go('mode');$('#qall').onclick=()=>{const q=$('#queue'),o=q.hidden;q.hidden=!o;$('#qall').setAttribute('aria-expanded',o);$('#qall').classList.toggle('open',o)};$('#tipc').onclick=()=>{go('office');helpOpen()};
+$('#me').onclick=()=>go('mode');$('#dsgc').onclick=()=>go('design');$('#qall').onclick=()=>{const q=$('#queue'),o=q.hidden;q.hidden=!o;$('#qall').setAttribute('aria-expanded',o);$('#qall').classList.toggle('open',o)};$('#tipc').onclick=()=>{go('office');helpOpen()};
 $('#wkt').querySelectorAll('button').forEach(b=>b.onclick=()=>{RNG=+b.dataset.r;$('#wkt').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));week()});
 show();load();setInterval(()=>{if(!document.hidden)load()},60000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
