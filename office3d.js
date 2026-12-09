@@ -403,7 +403,7 @@ function woodTex() {
 
 // ---------- the scene ----------
 export function mount(el, opts) {
-  const onTask = opts && typeof opts.task === 'function' ? opts.task : null, onChat = opts && typeof opts.chat === 'function' ? opts.chat : null;
+  const onTask = opts && typeof opts.task === 'function' ? opts.task : null, onChat = opts && typeof opts.chat === 'function' ? opts.chat : null; const onDesign = opts && typeof opts.design === 'function' ? opts.design : null;
   const scene = new THREE.Scene();
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(PHONE ? 1.25 : 2, devicePixelRatio)); // phones: less GPU memory, otherwise iOS drops the 3D after loading the people
@@ -427,7 +427,7 @@ export function mount(el, opts) {
   box.querySelector('[data-x]').onclick = () => { box.style.display = 'none'; };
   box.querySelector('[data-ok]').onclick = async () => { const t = ta.value.trim(); if (t.length < 3 || !onTask) return; box.querySelector('[data-ok]').textContent = '…';
     const ok = await onTask(t); box.querySelector('[data-ok]').textContent = 'Отправить'; if (ok !== false) { ta.value = ''; box.style.display = 'none'; } };
-  bTask.onclick = () => { if (focus && focus.s && focus.s.id === 'assistant') { onChat && onChat(); return; } box.style.display = 'flex'; setTimeout(() => ta.focus(), 50); };
+  bTask.onclick = () => { if (focus && focus.s && focus.s.id === 'painter') { onDesign && onDesign(); return; } if (focus && focus.s && focus.s.id === 'assistant') { onChat && onChat(); return; } box.style.display = 'flex'; setTimeout(() => ta.focus(), 50); };
   const load = document.createElement('div'); load.style.cssText = 'position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(255,255,255,.92);font:700 13px Manrope,system-ui,sans-serif;color:#4E5D57;padding:8px 14px;border-radius:14px;z-index:3;pointer-events:none;white-space:nowrap';
   load.textContent = 'Загружаю офис…'; el.append(ui, load, box);
   const loader = new GLTFLoader(); let nDone = 0, nAll = 0;
@@ -959,7 +959,7 @@ export function mount(el, opts) {
     sharp(focus && focus.s, false); sharp(s, true);
     stopAuto(); marks(false, s); focus = { s, k: cam.aspect > 1.15 ? 2 : 0 };
     Object.assign(ctl, { minDistance: 0.3, maxDistance: 8 }); view(s, focus.k);
-    ui.style.display = 'flex'; bSwap.style.display = focus.k === 2 ? 'none' : ''; bSwap.textContent = 'Журнал ›'; bTask.style.display = (s.id === 'director' && onTask) || (s.id === 'assistant' && onChat) ? '' : 'none'; bTask.textContent = s.id === 'assistant' ? '💬 Написать' : '✎ Задание';
+    ui.style.display = 'flex'; bSwap.style.display = focus.k === 2 ? 'none' : ''; bSwap.textContent = 'Журнал ›'; bTask.style.display = (s.id === 'director' && onTask) || (s.id === 'assistant' && onChat) || (s.id === 'painter' && onDesign) ? '' : 'none'; bTask.textContent = s.id === 'assistant' ? '💬 Написать' : s.id === 'painter' ? '🎨 Замечание' : '✎ Задание';
     if (s.id === 'assistant' && onChat) setTimeout(onChat, 900); // tapping the assistant opens the conversation
     const h = el.querySelector('.of3h'); if (h) h.style.opacity = 0;
   }
